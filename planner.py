@@ -1,0 +1,206 @@
+import hashlib
+import http.client
+import json
+import os
+import socket
+import sqlite3
+import threading
+import time
+import webbrowser
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
+
+HOST = "127.0.0.1"
+PORT = int(os.getenv("PLANNER_PORT", "47821"))
+URL = f"http://{HOST}:{PORT}"
+ROOT = Path(
+    os.getenv("PLANNER_HOME") or Path(os.environ["LOCALAPPDATA"]) / "ProjectPlanner"
+).resolve()
+INSTANCE = hashlib.sha256(str(ROOT).lower().encode()).hexdigest()
+DIST = Path(__file__).parent / "dist"
+app = FastAPI(openapi_url=None)
+
+
+@contextmanager
+def database():
+    with closing(sqlite3.connect(ROOT / "planner.sqlite3")) as db, db:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.execute("BEGIN IMMEDIATE")
+        yield db
+
+
+def migrate():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    with database() as db:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version == 0:
+            db.execute("""CREATE TABLE projects(
+                id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL, archived_at TEXT)""")
+            db.execute(
+                "CREATE TABLE selection(slot INTEGER PRIMARY KEY CHECK(slot=1), project_id TEXT REFERENCES projects(id))"
+            )
+            db.execute("INSERT INTO selection VALUES(1, NULL)")
+            db.execute("PRAGMA user_version = 1")
+        elif version != 1:
+            raise RuntimeError(
+                "지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요."
+            )
+
+
+@app.middleware("http")
+async def local_only(request: Request, call_next):
+    if request.headers.get("host") != f"{HOST}:{PORT}" or (
+        request.method != "GET" and request.headers.get("origin") != URL
+    ):
+        from fastapi.responses import Response
+
+        return Response(status_code=403)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+@app.get("/health")
+def health():
+    return {"planner": INSTANCE, "pid": os.getpid()}
+
+
+@app.get("/api/projects")
+def projects():
+    with database() as db:
+        return {
+            "items": [
+                dict(row)
+                for row in db.execute("SELECT * FROM projects ORDER BY updated_at DESC")
+            ],
+            "selected": db.execute("SELECT project_id FROM selection").fetchone()[0],
+        }
+
+
+class Name(BaseModel):
+    model_config = ConfigDict(
+        str_strip_whitespace=True, str_min_length=1, str_max_length=80
+    )
+    name: str
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+@app.post("/api/projects")
+def create(data: Name):
+    key, stamp = str(uuid4()), now()
+    with database() as db:
+        db.execute(
+            "INSERT INTO projects VALUES(?,?,?,?,NULL)", (key, data.name, stamp, stamp)
+        )
+    return key
+
+
+@app.put("/api/projects/{key}")
+def rename(key: UUID, data: Name):
+    with database() as db:
+        if not db.execute(
+            "UPDATE projects SET name=?, updated_at=? WHERE id=?",
+            (data.name, now(), str(key)),
+        ).rowcount:
+            raise HTTPException(404)
+
+
+@app.post("/api/projects/{key}/{action}")
+def change(key: UUID, action: str):
+    target = str(key)
+    with database() as db:
+        row = db.execute(
+            "SELECT archived_at FROM projects WHERE id=?", (target,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404)
+        if action == "select":
+            if row[0]:
+                raise HTTPException(409)
+            db.execute("UPDATE selection SET project_id=?", (target,))
+        elif action in ("archive", "restore"):
+            stamp = now()
+            archived = stamp if action == "archive" else None
+            db.execute(
+                "UPDATE projects SET archived_at=?, updated_at=? WHERE id=?",
+                (archived, stamp, target),
+            )
+            if archived:
+                db.execute(
+                    "UPDATE selection SET project_id=NULL WHERE project_id=?", (target,)
+                )
+        else:
+            raise HTTPException(404)
+
+
+def ready(own=False):
+    for _ in range(30):
+        try:
+            with closing(http.client.HTTPConnection(HOST, PORT, timeout=0.35)) as conn:
+                conn.request("GET", "/health")
+                info = json.loads(conn.getresponse().read(1024))
+                return (
+                    isinstance(info, dict)
+                    and info.get("planner") == INSTANCE
+                    and (not own or info.get("pid") == os.getpid())
+                )
+        except (OSError, http.client.HTTPException, ValueError):
+            time.sleep(0.1)
+    return False
+
+
+def console(server):
+    if ready(own=True):
+        print(f"Project Planner  {URL}", flush=True)
+        if not os.getenv("PLANNER_NO_BROWSER"):
+            webbrowser.open(URL)
+        try:
+            input("종료하려면 Enter 키를 누르세요.\n")
+        except (EOFError, OSError):
+            return
+        server.should_exit = True
+
+
+def main():
+    if not (DIST / "index.html").exists():
+        raise SystemExit("먼저 npm run build를 실행하세요.")
+    app.mount("/", StaticFiles(directory=DIST, html=True))
+    with socket.socket() as sock:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        try:
+            sock.bind((HOST, PORT))
+        except OSError:
+            if ready():
+                print("Already running", URL)
+                if not os.getenv("PLANNER_NO_BROWSER"):
+                    webbrowser.open(URL)
+                return
+            raise SystemExit(f"Port {PORT} unavailable. PLANNER_PORT 값을 변경하세요.")
+        migrate()
+        server = uvicorn.Server(
+            uvicorn.Config(app, host=HOST, port=PORT, access_log=False)
+        )
+        threading.Thread(target=console, args=(server,), daemon=True).start()
+        # Keep the listening socket owned by this process until graceful shutdown.
+        try:
+            server.run(sockets=[sock])
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()

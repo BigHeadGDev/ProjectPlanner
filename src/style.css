@@ -1,0 +1,287 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  font:
+    14px "Malgun Gothic",
+    sans-serif;
+  background: #101115;
+  color: #f2f2f6;
+  --line: #2a2c34;
+  --muted: #a0a4b3;
+}
+#root {
+  display: grid;
+  grid-template-columns: 234px 1fr;
+  min-height: 100vh;
+}
+aside {
+  display: flex;
+  flex-direction: column;
+  padding: 23px 14px;
+  background: #16171d;
+  border-right: 1px solid var(--line);
+  gap: 4px;
+  min-width: 0;
+}
+strong,
+button,
+footer,
+header,
+label,
+.bar,
+.actions,
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+strong {
+  font:
+    650 18px "Segoe UI",
+    sans-serif;
+  letter-spacing: -0.6px;
+  padding-left: 12px;
+}
+strong svg,
+article svg {
+  color: #a897ff;
+}
+small {
+  margin: 36px 12px 9px;
+  font-weight: bold;
+  color: #9296a6;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  color: #c0c3cf;
+  padding: 10px 12px;
+  border-radius: 7px;
+  font-weight: 500;
+}
+button svg,
+label svg,
+footer svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+button:hover:enabled {
+  background: #262832;
+  color: white;
+}
+button:disabled {
+  cursor: default;
+}
+.active {
+  background: #2b2841;
+  color: #bfafff;
+  font-weight: 600;
+}
+footer {
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  padding: 20px 12px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+main {
+  min-width: 0;
+}
+header {
+  height: 65px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 34px;
+}
+header svg {
+  width: 14px;
+  color: #65697b;
+  flex: none;
+}
+section {
+  max-width: 1080px;
+  margin: 54px auto;
+  padding: 0 6%;
+}
+.bar {
+  justify-content: space-between;
+}
+h1 {
+  font-size: 28px;
+  letter-spacing: -1px;
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+em,
+i {
+  font:
+    600 13px "Segoe UI",
+    sans-serif;
+  background: #252631;
+  color: #babcca;
+  border-radius: 6px;
+  padding: 3px 8px;
+  letter-spacing: 0;
+}
+.primary {
+  background: #7660df;
+  color: white;
+  font-weight: 600;
+  padding: 10px 16px;
+  gap: 7px;
+}
+.primary:hover:enabled {
+  background: #8974ef;
+}
+label {
+  border: 1px solid #32343d;
+  background: #17181f;
+  border-radius: 8px;
+  padding: 10px 13px;
+  color: var(--muted);
+  width: min(310px, 100%);
+  margin: 18px 0;
+}
+label:focus-within {
+  border-color: #9985ff;
+}
+input {
+  width: 100%;
+  outline: none;
+  color: white;
+}
+.table,
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #16171d;
+  overflow: hidden;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr 155px 82px;
+  align-items: center;
+  padding: 0 20px;
+  min-height: 70px;
+  gap: 12px;
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+.head {
+  background: #1d1e26;
+  min-height: 42px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.head span:last-child {
+  text-align: center;
+}
+.project {
+  color: #ececf4;
+  font-weight: 600;
+  font-size: 15px;
+  padding: 9px 0;
+  text-align: left;
+}
+.row:not(.head):hover {
+  background: #1d1f28;
+}
+.project:hover:enabled {
+  background: none;
+  color: #c0b2ff;
+}
+b {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 9px;
+  min-width: 34px;
+  line-height: 34px;
+  text-align: center;
+}
+span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+i {
+  font-size: 11px;
+  background: #29253e;
+  color: #baacff;
+  white-space: nowrap;
+}
+time,
+article {
+  color: var(--muted);
+  font-size: 13px;
+}
+.actions {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.actions button:not(.primary) {
+  padding: 10px;
+  color: #a8abbd;
+}
+article {
+  text-align: center;
+  padding: 85px 12px;
+}
+h3 {
+  font-size: 17px;
+  color: #ececf4;
+  margin: 15px 0 8px;
+}
+dialog {
+  padding: 24px;
+  width: min(420px, 94vw);
+}
+dialog::backdrop {
+  background: #0009;
+}
+dialog label {
+  width: 100%;
+  margin: 24px 0;
+}
+dialog h3 {
+  margin: 0;
+}
+@media (max-width: 800px) {
+  #root {
+    display: block;
+  }
+  aside {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px;
+    flex-wrap: wrap;
+  }
+  small,
+  footer,
+  small + button:last-of-type,
+  header {
+    display: none;
+  }
+  section {
+    margin: 16px auto;
+    padding: 0 4%;
+  }
+  .row {
+    grid-template-columns: 1fr 82px;
+    padding: 0 10px;
+  }
+  .row > :nth-child(2) {
+    display: none;
+  }
+}
