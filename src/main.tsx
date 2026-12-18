@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  PanelLeft,
   FileUp,
   LayoutGrid,
   Archive,
@@ -32,6 +33,7 @@ const date = new Intl.DateTimeFormat("ko-KR", {
 const endpoint = "/api/projects";
 
 function App() {
+  const [compact, collapse] = useState(localStorage.sidebar === "hidden");
   const [importing, startImport] = useState(false);
   const [data, setData] = useState<State>({ items: [], selected: null });
   const [view, setView] = useState<"list" | "archive" | "work">("list");
@@ -91,12 +93,16 @@ function App() {
   }
   const tasks = useRef<Navigator>(null);
   useEffect(() => {
-    const desktop = window as Window & { plannerFlush?: () => Promise<boolean> };
+    const desktop = window as Window & {
+      plannerFlush?: () => Promise<boolean>;
+    };
     desktop.plannerFlush = async () => {
       if (busy || document.querySelector("[data-applying=true]")) return false;
       return tasks.current ? tasks.current.leave() : true;
     };
-    return () => { delete desktop.plannerFlush; };
+    return () => {
+      delete desktop.plannerFlush;
+    };
   }, [busy]);
   async function go(next: typeof view) {
     if (tasks.current && !(await tasks.current.leave())) return;
@@ -106,7 +112,7 @@ function App() {
   const work = view === "work" && current;
   return (
     <>
-      <aside>
+      <aside className={compact ? "collapsed" : ""}>
         <strong>
           <img src="/logo.png" width="26" height="26" alt="" /> Project Planner
         </strong>
@@ -162,6 +168,15 @@ function App() {
       )}
       <main>
         <header>
+          <button
+            title={compact ? "사이드바 펼치기" : "사이드바 접기"}
+            onClick={() => {
+              localStorage.sidebar = compact ? "open" : "hidden";
+              collapse(!compact);
+            }}
+          >
+            <PanelLeft />
+          </button>
           워크스페이스 <ChevronRight /> {archived ? "보관함" : "프로젝트"}{" "}
           {work && (
             <>

@@ -8,7 +8,8 @@ import {
   Check,
 } from "lucide-react";
 import { api, labels, dates } from "./editor";
-import { states, display, type Category } from "./Roadmap";
+import { states, display } from "./management";
+import { type Category } from "./Roadmap";
 import "./import.css";
 
 type Project = { id: string; name: string };

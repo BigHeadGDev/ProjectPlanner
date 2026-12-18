@@ -25,14 +25,10 @@ import {
   type Action,
   type Field,
 } from "./editor";
-import { Roadmap, display, states, type Category } from "./Roadmap";
+import { Roadmap, type Category } from "./Roadmap";
 import "./tasks.css";
 
-const options = {
-  status: states,
-  priority: ["긴급", "높음", "보통", "낮음"],
-  kind: ["필수", "선택", "후보"],
-};
+import { options, display } from "./management";
 const names = {
   ...labels,
   ...dates,
@@ -115,6 +111,7 @@ export function Tasks({
   name: string;
   ref: Ref<Navigator>;
 }) {
+  const [width, resize] = useState(Number(localStorage.panelWidth) || 440);
   const url = "/api/projects/" + project + "/tasks";
   const [items, set] = useState<Task[]>([]);
   const [tab, switchTab] = useState(0);
@@ -239,7 +236,10 @@ export function Tasks({
     );
   }
   return (
-    <div className={"workspace" + (draft ? " split" : "")}>
+    <div
+      style={{ "--width": width + "px" } as React.CSSProperties}
+      className={"workspace" + (draft ? " split" : "")}
+    >
       <div className="tasks">
         <div className="bar">
           <h1>{name}</h1>
@@ -281,6 +281,8 @@ export function Tasks({
           url={url}
           groups={groups}
           items={visible}
+          universe={items}
+          close={() => select(null)}
           tab={tab}
           transition={transition}
           selected={current?.id}
@@ -319,6 +321,22 @@ export function Tasks({
       </div>
       {current && draft && (
         <div className="panel" key={current.id}>
+          <div
+            className="resize"
+            title="상세 너비 조절"
+            onPointerDown={(e) =>
+              e.currentTarget.setPointerCapture(e.pointerId)
+            }
+            onPointerMove={(e) => {
+              if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const w = Math.max(
+                380,
+                Math.min(680, window.innerWidth - e.clientX),
+              );
+              resize(w);
+              localStorage.panelWidth = String(w);
+            }}
+          />
           <div className="bar">
             <strong>작업 상세</strong>
             <div className="actions">

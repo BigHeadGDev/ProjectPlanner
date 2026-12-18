@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import {
+  SlidersHorizontal,
+  ListChecks,
   Check,
   Minus,
   ChevronDown,
@@ -12,7 +14,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
 } from "lucide-react";
-import { api, values, type Task } from "./editor";
+import { api, labels, values, type Task } from "./editor";
 
 export type Category = {
   id: string;
@@ -20,16 +22,18 @@ export type Category = {
   code: string;
   position: number;
 };
-export const states = [
-  "예정",
-  "진행 중",
-  "확인 필요",
-  "검토 중",
-  "완료",
-  "보류",
-  "취소",
-];
-export const display = (s: string) => (s === "예정" ? "미시작" : s);
+import {
+  options,
+  display,
+  states,
+  leaves,
+  progress,
+  tags,
+  sorts,
+  compare,
+  reorder,
+  type Sort,
+} from "./management";
 const cycle: Record<string, string> = {
   예정: "진행 중",
   "진행 중": "완료",
@@ -39,6 +43,8 @@ type Props = {
   url: string;
   groups: Category[];
   items: Task[];
+  universe: Task[];
+  close: () => void;
   tab: number;
   selected?: string;
   open: (task: Task) => void;
@@ -120,6 +126,8 @@ export function Roadmap({
   url,
   groups,
   items,
+  universe,
+  close,
   tab,
   selected,
   open,
@@ -130,20 +138,197 @@ export function Roadmap({
   rename,
   replace,
 }: Props) {
-  const [fold, setFold] = useState<string[]>([]);
+  const storage = "fold:" + url + ":" + tab;
+  const [savedFold, saveFold] = useState<string[]>(() =>
+    JSON.parse(localStorage.getItem(storage) || "[]"),
+  );
+  const [searchFold, setSearchFold] = useState<string[]>([]);
+  function setFold(ids: string[]) {
+    if (filtered) {
+      setSearchFold(ids);
+      return;
+    }
+    saveFold(ids);
+    localStorage.setItem(storage, JSON.stringify(ids));
+  }
   const [adding, addTo] = useState("");
   const [hide, setHide] = useState(false);
-  const all = groups.every((g) => fold.includes(g.id));
-  const byId = new Map(items.map((t) => [t.id, t]));
-  function indent(t: Task) {
-    let depth = 0;
-    let parent = t.parent_id;
-    while (parent && depth < 6) {
-      depth++;
+  const [q, search] = useState("");
+  const [filters, showFilters] = useState(false);
+  const [filter, setFilter] = useState<Record<string, string>>({});
+  const [order, sort] = useState<Sort>("position");
+  const [multi, mode] = useState(false);
+  const [picked, pick] = useState<string[]>([]);
+  const [operation, choose] = useState("");
+  const [value, setValue] = useState("");
+  const cats = new Map(groups.map((g) => [g.id, g]));
+  const byId = new Map(universe.map((t) => [t.id, t]));
+  const eligible = leaves(universe);
+  const fields = { ...options, category_id: groups.map((g) => g.id) };
+  const choices = { ...fields, tags: [...new Set(items.flatMap(tags))].sort() };
+  const label = (v: string) => cats.get(v)?.name ?? display(v);
+  const query = q.trim().toLowerCase();
+  const filtered = !!query || Object.values(filter).some(Boolean);
+  const fold = filtered ? searchFold : savedFold;
+  const manual = !tab && !filtered && !hide && order === "position" && !multi;
+  const matches = items
+    .filter((t) => {
+      const g = cats.get(t.category_id);
+      return (
+        (!hide || t.status !== "완료") &&
+        (!query ||
+          [
+            t.code,
+            t.title,
+            t.description,
+            t.memo,
+            t.tags,
+            g?.name,
+            g?.code,
+          ].some((v) => v?.toLowerCase().includes(query))) &&
+        Object.entries(filter).every(
+          ([k, v]) =>
+            !v ||
+            (k === "tags" ? tags(t).includes(v) : t[k as keyof Task] === v),
+        )
+      );
+    })
+    .sort(compare(order));
+  const selectedRows = matches.filter((t) => picked.includes(t.id));
+  function mark(rows: Task[]) {
+    const ids = rows.map((t) => t.id);
+    pick(
+      ids.every((id) => picked.includes(id))
+        ? picked.filter((id) => !ids.includes(id))
+        : [...new Set([...picked, ...ids])],
+    );
+  }
+  function reset() {
+    search("");
+    setFilter({});
+    sort("position");
+    setHide(false);
+    pick([]);
+  }
+  function bulk(action: string, rows = selectedRows) {
+    if (!rows.length) return;
+    const edit = action in fields;
+    const caption = edit
+      ? labels[action as keyof typeof fields] + " → " + label(value)
+      : actions[action];
+    if (
+      !window.confirm(rows.length + "개 작업에 " + caption + "을 적용할까요?")
+    )
+      return;
+    void transition(async () => {
+      const data = rows.map((row) => {
+        const t = latest(row);
+        return {
+          id: t.id,
+          revision: t.revision,
+          event: crypto.randomUUID(),
+          action: edit ? "edit" : action,
+          fields: edit ? { ...values(t), [action]: value } : undefined,
+        };
+      });
+      const result = await api<Task[]>(url + "/batch", "POST", data);
+      result.forEach(sync);
+      pick([]);
+      choose("");
+      setValue("");
+    });
+  }
+  const actions: Record<string, string> =
+    tab === 2
+      ? { restore: "복원" }
+      : tab === 1
+        ? { unarchive: "보관 해제", trash: "휴지통 이동" }
+        : { archive: "보관", trash: "휴지통 이동" };
+  const drag = useRef<{ id: string; group: boolean } | null>(null);
+  function dragging(id: string, group: boolean) {
+    return {
+      draggable: manual,
+      onDragStart: (e: React.DragEvent) => {
+        drag.current = { id, group };
+        e.dataTransfer.setData("text/plain", id);
+      },
+      onDragEnd: () => {
+        drag.current = null;
+      },
+      onDragOver: (e: React.DragEvent) => {
+        if (manual && drag.current && (group || !drag.current.group)) {
+          e.preventDefault();
+          e.currentTarget.classList.add("over");
+        }
+      },
+      onDragLeave: (e: React.DragEvent) =>
+        e.currentTarget.classList.remove("over"),
+      onDrop: (e: React.DragEvent) => {
+        e.currentTarget.classList.remove("over");
+        const source = drag.current;
+        if (!manual || !source || source.id === id) return;
+        e.preventDefault();
+        if (source.group) {
+          if (group) moveGroup(source.id, id);
+        } else
+          moveTask(
+            source.id,
+            group ? id : byId.get(id)!.category_id,
+            group ? undefined : id,
+          );
+      },
+    };
+  }
+  function moveGroup(id: string, target: string) {
+    void transition(async () => {
+      const ids = reorder(
+        groups.map((g) => g.id),
+        id,
+        target,
+      );
+      const revisions = Object.fromEntries(
+        groups.map((g) => [g.id, g.position]),
+      );
+      (
+        await api<Category[]>(url + "/order", "POST", { ids, revisions })
+      ).forEach(replace);
+    });
+  }
+  function moveTask(id: string, target: string, anchor?: string) {
+    void transition(async () => {
+      const rows = items
+        .map(latest)
+        .filter((t) => t.category_id === target)
+        .sort(compare("position"));
+      const moving = latest(byId.get(id)!);
+      const ids = reorder(
+        rows.map((t) => t.id),
+        id,
+        anchor,
+      );
+      const revisions = Object.fromEntries(
+        [...rows, moving].map((t) => [t.id, t.revision]),
+      );
+      (
+        await api<Task[]>(url + "/order", "POST", {
+          ids,
+          revisions,
+          target,
+          moving: id,
+        })
+      ).forEach(sync);
+    });
+  }
+  function depth(t: Task) {
+    let n = 0,
+      parent = t.parent_id;
+    while (parent && n < 5) {
+      n++;
       parent = byId.get(parent)?.parent_id ?? null;
     }
-    return depth * 14;
+    return n * 12;
   }
+  const all = groups.every((g) => fold.includes(g.id));
   function status(task: Task, state: string) {
     void transition(async () => {
       const t = latest(task);
@@ -157,40 +342,202 @@ export function Roadmap({
       );
     });
   }
-  function swap(first: string, second: string, group = false) {
-    void transition(async () => {
-      const body = { first, second };
-      if (group)
-        (await api<Category[]>(url + "/categories/swap", "POST", body)).forEach(
-          replace,
-        );
-      else (await api<Task[]>(url + "/swap", "POST", body)).forEach(sync);
-    });
-  }
   return (
     <>
-      {!!groups.length && !tab && (
-        <div className="tools">
-          <button aria-pressed={hide} onClick={() => setHide(!hide)}>
-            <span>{hide && <Check size={13} />}</span>완료 숨기기
-          </button>
-          <button onClick={() => setFold(all ? [] : groups.map((g) => g.id))}>
-            {all ? <ChevronsUpDown /> : <ChevronsDownUp />}
-            {all ? "전체 펼치기" : "전체 접기"}
-          </button>
+      <div className="tools">
+        <input
+          type="search"
+          aria-label="작업 검색"
+          placeholder="ID, 제목, 메모 검색"
+          value={q}
+          onChange={(e) => {
+            search(e.target.value);
+            pick([]);
+          }}
+        />
+        <b>{matches.length}개</b>
+        <button
+          aria-pressed={filters || filtered}
+          onClick={() => showFilters(!filters)}
+        >
+          <SlidersHorizontal />
+          필터
+          {Object.values(filter).some(Boolean)
+            ? " · " + Object.values(filter).filter(Boolean).length
+            : ""}
+        </button>
+        <select
+          aria-label="정렬"
+          value={order}
+          onChange={(e) => sort(e.target.value as Sort)}
+        >
+          {Object.entries(sorts).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        {(filtered || hide || order !== "position") && (
+          <button onClick={reset}>초기화</button>
+        )}
+        <button
+          aria-pressed={multi}
+          onClick={() =>
+            transition(async () => {
+              close();
+              pick([]);
+              mode(!multi);
+              addTo("");
+            })
+          }
+        >
+          <ListChecks />
+          {multi ? "선택 종료" : "다중 선택"}
+        </button>
+        {!tab && (
+          <>
+            <button
+              aria-pressed={hide}
+              onClick={() => {
+                setHide(!hide);
+                pick([]);
+              }}
+            >
+              <span>{hide && <Check size={13} />}</span>완료 숨기기
+            </button>
+            <button onClick={() => setFold(all ? [] : groups.map((g) => g.id))}>
+              {all ? <ChevronsUpDown /> : <ChevronsDownUp />}
+              {all ? "전체 펼치기" : "전체 접기"}
+            </button>
+          </>
+        )}
+      </div>
+      {filters && (
+        <div className="tools filter">
+          {Object.entries(choices).map(([k, vs]) => (
+            <select
+              key={k}
+              aria-label={labels[k as keyof typeof choices] + " 필터"}
+              value={filter[k] || ""}
+              onChange={(e) => {
+                pick([]);
+                setFilter({ ...filter, [k]: e.target.value });
+              }}
+            >
+              <option value="">{labels[k as keyof typeof choices]} 전체</option>
+              {vs.map((v) => (
+                <option key={v} value={v}>
+                  {k === "category_id"
+                    ? label(v) + " · " + cats.get(v)?.code
+                    : k === "status"
+                      ? display(v)
+                      : v}
+                </option>
+              ))}
+            </select>
+          ))}
         </div>
       )}
+      {multi && (
+        <div className="tools bulk">
+          <b>{selectedRows.length}개 선택</b>
+          <button
+            disabled={!matches.length}
+            onClick={() => pick(matches.map((t) => t.id))}
+          >
+            전체 선택
+          </button>
+          <button disabled={!picked.length} onClick={() => pick([])}>
+            선택 해제
+          </button>
+          <select
+            aria-label="일괄 변경"
+            value={operation}
+            onChange={(e) => {
+              choose(e.target.value);
+              setValue("");
+            }}
+          >
+            <option value="">일괄 변경</option>
+            {!tab &&
+              Object.keys(fields).map((k) => (
+                <option key={k} value={k}>
+                  {labels[k as keyof typeof fields]}
+                </option>
+              ))}
+            {Object.entries(actions).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+          {operation in fields && (
+            <select
+              aria-label="변경 값"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            >
+              <option value="">값 선택</option>
+              {fields[operation as keyof typeof fields].map((v) => (
+                <option key={v} value={v}>
+                  {label(v)} {cats.get(v)?.code}
+                </option>
+              ))}
+            </select>
+          )}
+          <button
+            className="primary"
+            disabled={
+              !selectedRows.length ||
+              !operation ||
+              (operation in fields && !value)
+            }
+            onClick={() => bulk(operation)}
+          >
+            적용
+          </button>
+          {!tab && (
+            <button
+              disabled={!matches.some((t) => t.status === "완료")}
+              onClick={() =>
+                bulk(
+                  "archive",
+                  matches.filter((t) => t.status === "완료"),
+                )
+              }
+            >
+              결과 중 완료 보관 (
+              {matches.filter((t) => t.status === "완료").length})
+            </button>
+          )}
+        </div>
+      )}
+      {!tab && (
+        <div className="metrics">
+          전체 <b>{progress(eligible)}</b> 필수{" "}
+          <b>{progress(eligible.filter((t) => t.kind === "필수"))}</b>
+        </div>
+      )}
+      {filtered && !matches.length && <p>조건에 맞는 작업이 없습니다.</p>}
+
       {groups.map((g, i) => {
-        const rows = items
-          .filter((t) => t.category_id === g.id)
-          .sort((a, b) => a.position - b.position);
-        if (tab && !rows.length) return null;
-        const done = rows.filter((t) => t.status === "완료").length;
-        const list = rows.filter((t) => tab || !hide || t.status !== "완료");
+        const list = matches.filter((t) => t.category_id === g.id);
+        if ((tab || filtered) && !list.length) return null;
         const closed = fold.includes(g.id);
         return (
           <div className="group" key={g.id}>
-            <div className="ghead">
+            <div className="ghead" {...dragging(g.id, true)}>
+              {multi && (
+                <input
+                  type="checkbox"
+                  aria-label={g.name + " 전체 선택"}
+                  disabled={!list.length}
+                  checked={
+                    !!list.length && list.every((t) => picked.includes(t.id))
+                  }
+                  onChange={() => mark(list)}
+                />
+              )}
               <button
                 className="disclose"
                 aria-expanded={!closed}
@@ -204,16 +551,18 @@ export function Roadmap({
                 <span>{g.name}</span>
                 <em>{g.code}</em>
                 <time>
-                  {done} / {rows.length}
+                  {progress(eligible.filter((t) => t.category_id === g.id))}
                 </time>
               </button>
-              {!tab && (
+              {!tab && !multi && (
                 <>
-                  <Arrows
-                    index={i}
-                    size={groups.length}
-                    move={(by) => swap(g.id, groups[i + by].id, true)}
-                  />
+                  {manual && (
+                    <Arrows
+                      index={i}
+                      size={groups.length}
+                      move={(by) => moveGroup(g.id, groups[i + by].id)}
+                    />
+                  )}
                   <button title="카테고리 이름 변경" onClick={() => rename(g)}>
                     <Pencil />
                   </button>
@@ -236,50 +585,69 @@ export function Roadmap({
                 <div
                   key={t.id}
                   className="taskrow"
-                  data-selected={t.id === selected}
+                  {...dragging(t.id, false)}
+                  data-selected={
+                    multi ? picked.includes(t.id) : t.id === selected
+                  }
                   data-state={t.status}
                   style={
-                    t.parent_id ? { paddingLeft: 6 + indent(t) } : undefined
+                    t.parent_id ? { paddingLeft: 6 + depth(t) } : undefined
                   }
                 >
+                  {multi ? (
+                    <input
+                      type="checkbox"
+                      aria-label={t.code + " 선택"}
+                      checked={picked.includes(t.id)}
+                      onChange={() => mark([t])}
+                    />
+                  ) : (
+                    <button
+                      className="check"
+                      role="checkbox"
+                      disabled={!!tab}
+                      aria-checked={
+                        t.status === "완료"
+                          ? true
+                          : t.status === "진행 중"
+                            ? "mixed"
+                            : false
+                      }
+                      aria-label={t.code + " " + display(t.status)}
+                      title={display(t.status)}
+                      onClick={() => status(t, cycle[t.status] ?? "진행 중")}
+                    >
+                      <span>
+                        {t.status === "완료" ? (
+                          <Check />
+                        ) : t.status === "진행 중" ? (
+                          <Minus />
+                        ) : null}
+                      </span>
+                    </button>
+                  )}
                   <button
-                    className="check"
-                    role="checkbox"
-                    disabled={!!tab}
-                    aria-checked={
-                      t.status === "완료"
-                        ? true
-                        : t.status === "진행 중"
-                          ? "mixed"
-                          : false
-                    }
-                    aria-label={t.code + " " + display(t.status)}
-                    title={display(t.status)}
-                    onClick={() => status(t, cycle[t.status] ?? "진행 중")}
+                    className="tasklink"
+                    onClick={() => (multi ? mark([t]) : open(t))}
                   >
-                    <span>
-                      {t.status === "완료" ? (
-                        <Check />
-                      ) : t.status === "진행 중" ? (
-                        <Minus />
-                      ) : null}
-                    </span>
-                  </button>
-                  <button className="tasklink" onClick={() => open(t)}>
                     <span title={t.code}>{t.code}</span>
                     <span title={t.title}>
-                      {t.parent_id ? "↳ " : ""}
+                      {t.parent_id
+                        ? "↳ " + (byId.get(t.parent_id)?.code ?? "상위") + " · "
+                        : ""}
                       {t.title}
                     </span>
                     {(!cycle[t.status] || !!tab) && <i>{display(t.status)}</i>}
                   </button>
-                  {!tab && (
+                  {!tab && !multi && (
                     <>
-                      <Arrows
-                        index={j}
-                        size={list.length}
-                        move={(by) => swap(t.id, list[j + by].id)}
-                      />
+                      {manual && (
+                        <Arrows
+                          index={j}
+                          size={list.length}
+                          move={(by) => moveTask(t.id, g.id, list[j + by].id)}
+                        />
+                      )}
                       <div className="pick">
                         <Ellipsis size={17} />
                         <select
