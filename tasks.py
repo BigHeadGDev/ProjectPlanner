@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from categories import Swap, category, category_routes, issue
 
 
 def migrate_tasks(db):
@@ -32,6 +33,7 @@ def migrate_tasks(db):
 
 class NewTask(BaseModel):
     id: UUID
+    category_id: UUID
     title: str
 
     @field_validator("title")
@@ -52,7 +54,7 @@ class Fields(BaseModel):
     status: Literal["예정", "진행 중", "확인 필요", "검토 중", "완료", "보류", "취소"]
     priority: Literal["긴급", "높음", "보통", "낮음"]
     kind: Literal["필수", "선택", "후보"]
-    category: str
+    category_id: str
     tags: str
     milestone: str
 
@@ -117,14 +119,11 @@ def changes_for(db, old, request, stamp):
     if action != "edit" or not request.fields:
         raise HTTPException(422, "잘못된 변경입니다.")
     fields = request.fields.model_dump()
-    if not fields["title"].strip() or not fields["code"].strip():
-        raise HTTPException(422, "작업 ID와 제목을 입력하세요.")
-    fields["code"] = fields["code"].strip()
-    if db.execute(
-        "SELECT 1 FROM tasks WHERE project_id=? AND code=? AND id<>?",
-        (old["project_id"], fields["code"], old["id"]),
-    ).fetchone():
-        raise HTTPException(422, "이미 사용 중인 작업 ID입니다.")
+    if not fields["title"].strip():
+        raise HTTPException(422, "제목을 입력하세요.")
+    if fields["code"] != old["code"]:
+        raise HTTPException(422, "발급된 작업 ID는 변경할 수 없습니다.")
+    category(db, old["project_id"], fields["category_id"])
     diff = {k: v for k, v in fields.items() if v != old[k]}
     if "status" in diff:
         if diff["status"] == "진행 중" and not old["started_at"]:
@@ -138,6 +137,39 @@ def changes_for(db, old, request, stamp):
 
 def task_router(database, now):
     router = APIRouter(prefix="/api/projects/{project}/tasks")
+    category_routes(router, database, check_project)
+
+    @router.post("/swap")
+    def swap_tasks(project: UUID, data: Swap):
+        pid = str(project)
+        with database() as db:
+            check_project(db, pid)
+            a, b = [find(db, pid, str(key)) for key in (data.first, data.second)]
+            if (
+                a["category_id"] != b["category_id"]
+                or a["id"] == b["id"]
+                or any(t["deleted_at"] or t["archived_at"] for t in (a, b))
+            ):
+                raise HTTPException(
+                    409, "같은 카테고리의 일반 작업만 정렬할 수 있습니다."
+                )
+            result = []
+            for row, target in ((a, b), (b, a)):
+                db.execute(
+                    "UPDATE tasks SET position=?,updated_at=?,revision=revision+1 WHERE id=?",
+                    (target["position"], now(), row["id"]),
+                )
+                result.append(
+                    record(
+                        db,
+                        find(db, pid, row["id"]),
+                        str(uuid4()),
+                        "순서 변경",
+                        {"position": [row["position"], target["position"]]},
+                        now(),
+                    )
+                )
+            return result
 
     @router.get("")
     def tasks(project: UUID):
@@ -158,19 +190,25 @@ def task_router(database, now):
             check_project(db, pid)
             if db.execute("SELECT 1 FROM tasks WHERE id=?", (key,)).fetchone():
                 return find(db, pid, key)
-            number = db.execute(
-                "SELECT COUNT(*)+1 FROM tasks WHERE project_id=?", (pid,)
+            code = issue(db, pid, str(data.category_id))
+            position = db.execute(
+                "SELECT coalesce(max(position),0)+1 FROM tasks WHERE project_id=?",
+                (pid,),
             ).fetchone()[0]
-            position = number
-            while db.execute(
-                "SELECT 1 FROM tasks WHERE project_id=? AND code=?", (pid, str(number))
-            ).fetchone():
-                number += 1
             stamp = now()
             db.execute(
-                """INSERT INTO tasks(id,project_id,code,title,position,created_at,updated_at)
-                       VALUES(?,?,?,?,?,?,?)""",
-                (key, pid, str(number), data.title, position, stamp, stamp),
+                """INSERT INTO tasks(id,project_id,code,title,position,created_at,updated_at,category_id)
+                       VALUES(?,?,?,?,?,?,?,?)""",
+                (
+                    key,
+                    pid,
+                    code,
+                    data.title,
+                    position,
+                    stamp,
+                    stamp,
+                    str(data.category_id),
+                ),
             )
             task = find(db, pid, key)
             initial = {k: [None, task[k]] for k in Fields.model_fields if task[k]}
