@@ -1,6 +1,14 @@
 # Project Planner
 
-Windows에서 여러 프로젝트를 관리하는 한국어 오프라인 웹 앱입니다. 현재 프로젝트 생성·검색·이름 변경·보관·복원과 마지막 프로젝트 열기를 지원합니다. 작업 화면은 아직 비어 있습니다.
+Windows에서 여러 프로젝트의 작업과 변경 이력을 관리하는 한국어 오프라인 웹 앱입니다. 시작하면 마지막으로 선택한 프로젝트가 열립니다.
+
+## 작업 관리
+
+프로젝트를 열고 **새 작업**으로 제목을 입력합니다. 작업을 선택하면 오른쪽에서 상세 정보와 변경 이력을 볼 수 있습니다. 작업 ID는 프로젝트 안에서 중복되지 않도록 수정할 수 있습니다.
+
+선택 항목은 즉시, 텍스트는 입력을 멈추고 550ms 후 자동 저장합니다. 저장 실패 시 입력을 유지하므로 재시도하세요. 탭이나 실행 창을 닫기 전에는 **저장 완료**를 확인하세요. 다른 탭에서 같은 작업을 수정해 충돌하면 입력을 복사한 뒤 새로고침하세요.
+
+작업 보관함과 휴지통에서는 상세 내용과 이력을 읽을 수 있습니다. 휴지통에서 복원하면 원래 목록이나 작업 보관함으로 돌아갑니다.
 
 ## 처음 설치
 
@@ -26,6 +34,6 @@ SQLite 파일은 `%LOCALAPPDATA%\ProjectPlanner\planner.sqlite3`입니다. 테�
 
 React·TypeScript·Lucide 화면을 Vite로 빌드하면 Python FastAPI·Uvicorn이 dist와 API를 함께 제공합니다. 화면 수정 후 다시 빌드하고 서버 변경 후 재시작하세요.
 
-Edge가 설치된 환경에서 선택적으로 `uv pip install playwright` 후 `.\.venv\Scripts\python.exe tests\smoke.py`로 임시 DB를 사용하는 통합 검증을 실행합니다. 캡처는 screenshots 폴더에 남습니다.
+Edge가 설치된 환경에서 선택적으로 `uv pip install playwright` 후 `.\.venv\Scripts\python.exe tests\tasks_smoke.py`로 임시 DB를 사용하는 작업 관리 검증을 실행합니다. 프로젝트 관리 검증은 tests/smoke.py에 있습니다. 캡처는 screenshots 폴더에 남습니다.
 
 [개발 명세](docs/PROJECT_SPEC.md) · [진행 상황과 설계](docs/DEVELOPMENT_PLAN.md)
