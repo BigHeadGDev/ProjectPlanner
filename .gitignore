@@ -28,3 +28,9 @@ local/
 .npmrc
 screenshots/
 *.zip
+
+.desktop/
+build/
+release/
+*.exe
+*.spec
