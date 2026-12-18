@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Layers,
   FileUp,
   LayoutGrid,
   Archive,
@@ -91,6 +90,14 @@ function App() {
     input.current!.select();
   }
   const tasks = useRef<Navigator>(null);
+  useEffect(() => {
+    const desktop = window as Window & { plannerFlush?: () => Promise<boolean> };
+    desktop.plannerFlush = async () => {
+      if (busy || document.querySelector("[data-applying=true]")) return false;
+      return tasks.current ? tasks.current.leave() : true;
+    };
+    return () => { delete desktop.plannerFlush; };
+  }, [busy]);
   async function go(next: typeof view) {
     if (tasks.current && !(await tasks.current.leave())) return;
     search("");
@@ -101,7 +108,7 @@ function App() {
     <>
       <aside>
         <strong>
-          <Layers size={25} /> Project Planner
+          <img src="/logo.png" width="26" height="26" alt="" /> Project Planner
         </strong>
         <small>워크스페이스</small>
         <button

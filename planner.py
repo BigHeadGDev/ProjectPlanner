@@ -29,6 +29,7 @@ ROOT = Path(
 INSTANCE = hashlib.sha256(str(ROOT).lower().encode()).hexdigest()
 DIST = Path(__file__).parent / "dist"
 app = FastAPI(openapi_url=None)
+desktop = False
 
 
 @contextmanager
@@ -84,7 +85,7 @@ async def local_only(request: Request, call_next):
 
 @app.get("/health")
 def health():
-    return {"planner": INSTANCE, "pid": os.getpid()}
+    return {"planner": INSTANCE, "pid": os.getpid(), "desktop": desktop}
 
 
 @app.get("/api/projects")
@@ -162,12 +163,21 @@ def change(key: UUID, action: str):
             raise HTTPException(404)
 
 
-def ready(own=False):
+def ready(own=False, development=False):
     for _ in range(30):
         try:
             with closing(http.client.HTTPConnection(HOST, PORT, timeout=0.35)) as conn:
                 conn.request("GET", "/health")
                 info = json.loads(conn.getresponse().read(1024))
+                if (
+                    development
+                    and isinstance(info, dict)
+                    and info.get("desktop")
+                    and info.get("planner") == INSTANCE
+                ):
+                    raise SystemExit(
+                        "트레이에서 Project Planner를 종료한 뒤 개발 서버를 실행하세요."
+                    )
                 return (
                     isinstance(info, dict)
                     and info.get("planner") == INSTANCE
@@ -200,7 +210,7 @@ def main():
         try:
             sock.bind((HOST, PORT))
         except OSError:
-            if ready():
+            if ready(development=True):
                 print("Already running", URL)
                 if not os.getenv("PLANNER_NO_BROWSER"):
                     webbrowser.open(URL)

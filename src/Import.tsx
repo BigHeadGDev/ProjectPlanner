@@ -220,6 +220,7 @@ export function ImportDialog({
   return (
     <dialog
       className="importer"
+      data-applying={processing}
       ref={modal}
       onCancel={(e) => {
         e.preventDefault();
