@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import "./style.css";
+import { SyncSettings } from "./Sync";
 import { Tasks, type Navigator } from "./Tasks";
 import { ImportDialog } from "./Import";
 
@@ -183,6 +184,13 @@ function App() {
               <ChevronRight />
               <span>{current.name}</span>
             </>
+          )}
+          {work && (
+            <SyncSettings
+              key={current.id}
+              project={current.id}
+              leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
+            />
           )}
         </header>
         <section className={work ? "work" : ""}>

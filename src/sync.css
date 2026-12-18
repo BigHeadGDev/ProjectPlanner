@@ -1,0 +1,93 @@
+.syncTrigger {
+  margin-left: auto;
+  flex: none;
+  padding: 7px 10px;
+  gap: 6px;
+}
+.syncPanel {
+  width: min(780px, 94vw);
+  max-height: 92vh;
+  background: #15161d;
+  color: #dddfea;
+  border: 1px solid #3b3d4b;
+  border-radius: 14px;
+  font-size: 13px;
+  overflow: auto;
+}
+.syncPanel p,
+.syncPanel time {
+  color: #a6aab9;
+  margin: 7px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.syncPanel fieldset {
+  border: 1px solid #393b49;
+  border-radius: 9px;
+  padding: 9px 16px 14px;
+  margin: 18px 0 0;
+  min-width: 0;
+}
+.syncPanel legend {
+  color: #c0b3ff;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 0 6px;
+}
+.syncRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 9px 0;
+}
+.syncRow input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+}
+.syncRow input:focus-visible {
+  outline: 1px solid #9985ff;
+}
+.syncRow label {
+  white-space: nowrap;
+  border: none;
+  padding: 6px;
+  width: auto;
+  margin: 0;
+  gap: 5px;
+}
+.syncRow input:not([type]) {
+  flex: 1;
+  min-width: 220px;
+  padding: 9px;
+  border-radius: 6px;
+  background: #101116;
+  border: 1px solid #353744;
+}
+.syncRow input {
+  accent-color: #967dea;
+}
+.syncPanel button {
+  font-size: 13px;
+  padding: 7px 9px;
+}
+.syncPanel button:disabled {
+  opacity: 0.5;
+}
+.syncPanel b {
+  color: #bfb0ff;
+  line-height: 26px;
+  padding: 0 8px;
+}
+.syncPanel summary {
+  cursor: pointer;
+  color: #b1b4c2;
+  overflow-wrap: anywhere;
+}
+.syncPanel [role="alert"] {
+  color: #ffaba9;
+}
+.syncPanel svg {
+  width: 16px;
+  height: 16px;
+}
