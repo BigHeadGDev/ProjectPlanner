@@ -6,7 +6,7 @@ export const labels = {
   status: "상태",
   priority: "중요도",
   kind: "작업 성격",
-  category: "카테고리",
+  category_id: "카테고리",
   tags: "태그",
   milestone: "마일스톤",
   description: "설명",
@@ -24,7 +24,11 @@ export const dates = {
 export type Field = keyof typeof labels;
 type Fields = Record<Field, string>;
 export type Task = Fields &
-  Record<keyof typeof dates, string | null> & { id: string; revision: number };
+  Record<keyof typeof dates, string | null> & {
+    id: string;
+    revision: number;
+    position: number;
+  };
 export type Action = "archive" | "unarchive" | "trash" | "restore";
 type Entry = { event: string; fields: Fields };
 class InvalidInput extends Error {}
@@ -42,14 +46,15 @@ export async function api<T>(
   });
   if (!res.ok) {
     const detail = (await res.json().catch(() => null))?.detail;
-    const message = typeof detail === "string" ? detail : "요청을 처리할 수 없습니다.";
+    const message =
+      typeof detail === "string" ? detail : "요청을 처리할 수 없습니다.";
     if (res.status === 422) throw new InvalidInput(message);
     throw new Error(message);
   }
   return res.json();
 }
 
-function values(task: Task) {
+export function values(task: Task) {
   return Object.fromEntries(
     Object.keys(labels).map((k) => [k, task[k as Field]]),
   ) as Fields;

@@ -156,7 +156,6 @@ function App() {
               key={current.id}
               name={current.name}
               project={current.id}
-              back={() => go("list")}
             />
           ) : (
             <>

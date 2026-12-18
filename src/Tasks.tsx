@@ -15,7 +15,6 @@ import {
   ListChecks,
   History,
   FileText,
-  ArrowLeft,
 } from "lucide-react";
 import {
   api,
@@ -26,14 +25,15 @@ import {
   type Action,
   type Field,
 } from "./editor";
+import { Roadmap, display, states, type Category } from "./Roadmap";
 import "./tasks.css";
 
 const options = {
-  status: ["예정", "진행 중", "확인 필요", "검토 중", "완료", "보류", "취소"],
+  status: states,
   priority: ["긴급", "높음", "보통", "낮음"],
   kind: ["필수", "선택", "후보"],
 };
-const names = { ...labels, ...dates };
+const names = { ...labels, ...dates, category: "카테고리", position: "순서" };
 const format = (stamp: string | null) =>
   stamp ? new Date(stamp).toLocaleString("ko-KR") : "—";
 type EventRow = {
@@ -45,7 +45,7 @@ type EventRow = {
   action: string;
   changes: Record<string, [string | null, string | null]>;
 };
-function HistoryList({ url }: { url: string }) {
+function HistoryList({ url, groups }: { url: string; groups: Category[] }) {
   const [events, set] = useState<EventRow[]>([]);
   const [error, fail] = useState(false);
   useEffect(() => {
@@ -78,7 +78,15 @@ function HistoryList({ url }: { url: string }) {
                 <p key={key}>
                   <small>{names[key as keyof typeof names]}</small>
                   {pair
-                    .map((v) => (key.endsWith("_at") ? format(v) : v || "—"))
+                    .map((v) =>
+                      key.endsWith("_at")
+                        ? format(v)
+                        : key === "category_id"
+                          ? (groups.find((g) => g.id === v)?.name ?? "—")
+                          : key === "status" && v
+                            ? display(v)
+                            : v || "—",
+                    )
                     .join(" → ")}
                 </p>
               ))}
@@ -96,12 +104,10 @@ export function Tasks({
   project,
   name,
   ref,
-  back,
 }: {
   project: string;
   name: string;
   ref: Ref<Navigator>;
-  back: () => void;
 }) {
   const url = "/api/projects/" + project + "/tasks";
   const [items, set] = useState<Task[]>([]);
@@ -112,7 +118,24 @@ export function Tasks({
   const [ready, loaded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLInputElement>(null);
-  const creationId = useRef("");
+  const [groups, setGroups] = useState<Category[]>([]);
+  const [editing, rename] = useState<Category | null>(null);
+  function replace(group: Category) {
+    setGroups((old) =>
+      [...old.filter((g) => g.id !== group.id), group].sort(
+        (a, b) => a.position - b.position,
+      ),
+    );
+  }
+  function show(group: Category | null) {
+    void transition(() => {
+      rename(group);
+      dialog.current!.querySelector("form")!.reset();
+      title.current!.value = group?.name ?? "";
+      dialog.current!.showModal();
+      title.current!.focus();
+    });
+  }
   const changing = useRef(false);
   function update(task: Task) {
     set((old) => old.map((t) => (t.id === task.id ? task : t)));
@@ -123,8 +146,9 @@ export function Tasks({
   const visible = items.filter((t) => scope(t) === tab);
 
   function load() {
-    api<Task[]>(url)
-      .then((rows) => {
+    Promise.all([api<Task[]>(url), api<Category[]>(url + "/categories")])
+      .then(([rows, cats]) => {
+        setGroups(cats);
         set(rows);
         loaded(true);
         fail("");
@@ -176,10 +200,20 @@ export function Tasks({
     return (
       <label key={key}>
         {labels[key]}
-        {key in options ? (
+        {key === "category_id" ? (
+          <select {...props} onChange={(e) => edit(key, e.target.value, true)}>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name} ({g.code})
+              </option>
+            ))}
+          </select>
+        ) : key in options ? (
           <select {...props} onChange={(e) => edit(key, e.target.value, true)}>
             {options[key as keyof typeof options].map((v) => (
-              <option key={v}>{v}</option>
+              <option key={v} value={v}>
+                {display(v)}
+              </option>
             ))}
           </select>
         ) : multi ? (
@@ -189,7 +223,11 @@ export function Tasks({
             onChange={(e) => edit(key, e.target.value)}
           />
         ) : (
-          <input {...props} onChange={(e) => edit(key, e.target.value)} />
+          <input
+            {...props}
+            readOnly={key === "code"}
+            onChange={(e) => edit(key, e.target.value)}
+          />
         )}
       </label>
     );
@@ -197,26 +235,16 @@ export function Tasks({
   return (
     <div className={"workspace" + (draft ? " split" : "")}>
       <div className="tasks">
-        <button onClick={back}>
-          <ArrowLeft />
-          프로젝트 목록
-        </button>
         <div className="bar">
           <h1>{name}</h1>
           {tab === 0 && (
             <button
               className="primary"
               disabled={!ready || busy}
-              onClick={() =>
-                transition(() => {
-                  creationId.current = crypto.randomUUID();
-                  title.current!.value = "";
-                  dialog.current!.showModal();
-                  title.current!.focus();
-                })
-              }
+              onClick={() => show(null)}
             >
-              <Plus />새 작업
+              <Plus />
+              카테고리 추가
             </button>
           )}
         </div>
@@ -242,48 +270,46 @@ export function Tasks({
             {!ready && <button onClick={load}>재시도</button>}
           </p>
         )}
-        <div className="table">
-          <div className="taskrow head">
-            <span>ID</span>
-            <span>작업 제목</span>
-            <span>상태</span>
-            <span>중요도</span>
-            <span>작업 성격</span>
-          </div>
-          {visible.map((t) => (
-            <button
-              key={t.id}
-              className="taskrow"
-              aria-pressed={t.id === current?.id}
-              onClick={() =>
-                transition(() =>
-                  select(t.id === current?.id ? editor.saved.current : t),
-                )
+        <Roadmap
+          key={tab}
+          url={url}
+          groups={groups}
+          items={visible}
+          tab={tab}
+          transition={transition}
+          selected={current?.id}
+          latest={(t) =>
+            editor.saved.current?.id === t.id ? editor.saved.current : t
+          }
+          open={(t) =>
+            transition(() =>
+              select(
+                editor.saved.current?.id === t.id ? editor.saved.current : t,
+              ),
+            )
+          }
+          sync={(t) => {
+            update(t);
+            if (editor.saved.current?.id === t.id) editor.select(t);
+          }}
+          append={(t) => set((old) => [...old, t])}
+          rename={show}
+          replace={replace}
+        />
+        {ready && (!tab ? !groups.length : !visible.length) && (
+          <article>
+            <ListChecks size={36} />
+            <h3>
+              {
+                [
+                  "카테고리를 추가해 로드맵을 시작하세요",
+                  "보관한 작업이 없습니다",
+                  "휴지통이 비어 있습니다",
+                ][tab]
               }
-            >
-              <span title={t.code}>{t.code}</span>
-              <span title={t.title}>{t.title}</span>
-              <i data-state={t.status}>{t.status}</i>
-              <span data-level={t.priority}>{t.priority}</span>
-              <span>{t.kind}</span>
-            </button>
-          ))}
-          {ready && !visible.length && (
-            <article>
-              <ListChecks size={36} />
-              <h3>
-                {
-                  [
-                    "아직 작업이 없습니다",
-                    "보관한 작업이 없습니다",
-                    "휴지통이 비어 있습니다",
-                  ][tab]
-                }
-              </h3>
-              {!tab && "새 작업을 눌러 시작하세요."}
-            </article>
-          )}
-        </div>
+            </h3>
+          </article>
+        )}
       </div>
       {current && draft && (
         <div className="panel" key={current.id}>
@@ -341,7 +367,8 @@ export function Tasks({
           </nav>
           {history ? (
             <HistoryList
-              key={current.id}
+              key={current.id + ":" + current.revision}
+              groups={groups}
               url={url + "/" + current.id + "/events"}
             />
           ) : (
@@ -349,24 +376,32 @@ export function Tasks({
               <div className="fields">
                 {field("code")}
                 {field("title")}
-                {field("status")}
-                {field("priority")}
-                {field("kind")}
-                {field("category")}
-                {field("tags")}
-                {field("milestone")}
               </div>
+              {field("status")}
               {field("description", true)}
-              {field("criteria", true)}
               {field("memo", true)}
-              <dl>
-                {Object.entries(dates).map(([key, v]) => (
-                  <div key={key}>
-                    <dt>{v}</dt>
-                    <dd>{format(current[key as keyof typeof dates])}</dd>
-                  </div>
-                ))}
-              </dl>
+              <details>
+                <summary>추가 설정</summary>
+                <div className="extra">
+                  {field("priority")}
+                  {field("kind")}
+                  {field("tags")}
+                  {field("milestone")}
+                </div>
+                {field("category_id")}
+                {field("criteria", true)}
+              </details>
+              <details>
+                <summary>시간 기록</summary>
+                <dl>
+                  {Object.entries(dates).map(([key, v]) => (
+                    <div key={key}>
+                      <dt>{v}</dt>
+                      <dd>{format(current[key as keyof typeof dates])}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
             </>
           )}
         </div>
@@ -380,33 +415,54 @@ export function Tasks({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            const value = title.current!.value.trim();
-            if (!value) {
-              fail("제목을 입력하세요.");
+            const name = title.current!.value.trim();
+            if (!name) {
+              fail("이름을 입력하세요.");
               return;
             }
+            const code = String(
+              new FormData(e.currentTarget).get("code") ?? "",
+            ).trim();
             void transition(async () => {
-              const t = await api<Task>(url, "POST", {
-                id: creationId.current,
-                title: value,
-              });
-              set((old) => [...old, t]);
-              select(t);
+              replace(
+                editing
+                  ? await api<Category>(
+                      url + "/categories/" + editing.id,
+                      "PUT",
+                      { name },
+                    )
+                  : await api<Category>(url + "/categories", "POST", {
+                      name,
+                      code,
+                    }),
+              );
               dialog.current?.close();
             });
           }}
         >
-          <h3>새 작업</h3>
+          <h3>{editing ? "카테고리 이름 변경" : "카테고리 추가"}</h3>
           <label>
             <input
               ref={title}
               required
               autoFocus
               disabled={busy}
-              placeholder="작업 제목"
-              aria-label="작업 제목"
+              maxLength={120}
+              placeholder="카테고리 이름"
+              aria-label="카테고리 이름"
             />
           </label>
+          {!editing && (
+            <label>
+              <input
+                name="code"
+                required
+                pattern="[A-Za-z]+"
+                placeholder="영문 코드 (예: PT)"
+                aria-label="영문 코드"
+              />
+            </label>
+          )}
           {error && <p role="alert">{error}</p>}
           <div className="actions">
             <button
@@ -420,7 +476,7 @@ export function Tasks({
               취소
             </button>
             <button disabled={busy} className="primary">
-              만들기
+              {editing ? "저장" : "만들기"}
             </button>
           </div>
         </form>
