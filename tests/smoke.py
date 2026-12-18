@@ -84,7 +84,7 @@ with tempfile.TemporaryDirectory() as tmp, socket.socket() as other:
             saved = state()
             assert saved["selected"] == first["id"] == saved["items"][0]["id"]
             assert saved["items"][1:] == rest
-            click("프로젝트 목록")
+            click("프로젝트")
             page.screenshot(path="screenshots/projects.png")
         with running():
             page.reload()

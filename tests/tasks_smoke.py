@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         return page.get_by_label(label, exact=True)
 
     def row(title):
-        return page.locator("button.taskrow").filter(has_text=title)
+        return page.locator(".tasklink").filter(has_text=title)
 
     def saved():
         expect(page.get_by_role("status")).to_have_text("저장 완료")
@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.goto(url)
         expect(page.locator("h1")).to_have_text("포트폴리오 개편")
         with closing(sqlite3.connect(file)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+            assert db.execute("PRAGMA user_version").fetchone()[0] == 3
             assert db.execute(
                 "SELECT id,name FROM projects ORDER BY rowid"
             ).fetchall() == [(a, "포트폴리오 개편"), (b, "독서 기록")]
@@ -103,22 +103,30 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             "소개 문구 다듬기",
             "모바일 화면 확인",
         ]
+        click("카테고리 추가")
+        field("카테고리 이름").fill("디자인")
+        field("영문 코드").fill("UI")
+        click("만들기")
+        page.get_by_title("작업 추가").click()
         for title in titles:
-            click("새 작업")
-            field("작업 제목").fill(title)
-            click("만들기")
-            expect(field("제목")).to_have_value(title)
+            box = field("UI 작업 추가")
+            box.fill(title)
+            box.press("Enter")
+            expect(row(title)).to_be_visible()
+        row(titles[-1]).click()
+        page.get_by_text("추가 설정",exact=True).click()
         field("작업 성격").select_option("선택")
         row(titles[1]).click()
         field("상태").select_option("검토 중")
         row(titles[0]).click()
-        field("작업 ID").fill("UI-01")
+        expect(field("작업 ID")).to_have_value("UI-01")
+        page.get_by_text("추가 설정",exact=True).click()
         field("설명").fill(
             "첫 화면에서 대표 작업과 소개를 한눈에 볼 수 있도록 구성한다."
         )
         field("완료 기준").fill("데스크톱과 모바일 시안을 모두 확인한다.")
         for key, value in zip(
-            ["카테고리", "태그", "마일스톤"], ["디자인", "화면, 웹", "첫 공개"]
+            ["태그", "마일스톤"], ["화면, 웹", "첫 공개"]
         ):
             field(key).fill(value)
         field("중요도").select_option("높음")
@@ -147,13 +155,15 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             route.abort()
 
         page.route("**/tasks/" + key, drop_response, times=1)
-        field("카테고리").fill("시각 디자인")
+        page.get_by_text("추가 설정",exact=True).click()
+        field("마일스톤").fill("시안 공개")
         expect(page.get_by_role("status")).to_have_text("저장 실패")
         field("태그").fill("화면, 디자인")
         page.get_by_title("상세 닫기").click()
         expect(page.locator(".panel")).to_have_count(0)
         row(titles[0]).click()
-        expect(field("카테고리")).to_have_value("시각 디자인")
+        page.get_by_text("추가 설정",exact=True).click()
+        expect(field("마일스톤")).to_have_value("시안 공개")
         expect(field("태그")).to_have_value("화면, 디자인")
         for status in ["완료", "진행 중", "완료"]:
             field("상태").select_option(status)
@@ -166,7 +176,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         capture("history")
         events = path + "/" + key + "/events"
         history = get(events)
-        assert sum("category" in e["changes"] for e in history) == 2
+        assert sum("milestone" in e["changes"] for e in history) == 2
         completions = [
             e["changes"]["completed_at"][1]
             for e in reversed(history)
