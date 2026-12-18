@@ -59,11 +59,22 @@ class Fields(BaseModel):
     milestone: str
 
 
+class Order(BaseModel):
+    ids: list[UUID]
+    revisions: dict[str, int]
+    target: UUID | None = None
+    moving: UUID | None = None
+
+
 class Update(BaseModel):
     revision: int = Field(ge=1)
     event: UUID
     action: Literal["edit", "archive", "unarchive", "trash", "restore"]
     fields: Fields | None = None
+
+
+class BatchItem(Update):
+    id: UUID
 
 
 def find(db, project, key):
@@ -219,42 +230,107 @@ def task_router(database, now):
         pid, tid = str(project), str(key)
         with database() as db:
             check_project(db, pid)
-            old = find(db, pid, tid)
-            if request.revision != old["revision"]:
-                # A response may have been lost after the transaction committed.
-                if db.execute(
-                    "SELECT 1 FROM task_events WHERE task_id=? AND sequence=? AND id=?",
-                    (tid, old["revision"], str(request.event)),
-                ).fetchone():
-                    return old
-                raise HTTPException(
-                    409, "다른 화면에서 변경했습니다. 입력을 복사한 뒤 새로고침하세요."
-                )
-            stamp = now()
-            diff = changes_for(db, old, request, stamp)
-            if not diff:
+            return apply(db, pid, tid, request)
+
+    @router.post("/batch")
+    def batch(project: UUID, data: list[BatchItem]):
+        pid = str(project)
+        with database() as db:
+            check_project(db, pid)
+            return [apply(db, pid, str(row.id), row) for row in data]
+
+    def apply(db, pid, tid, request, position=None):
+        old = find(db, pid, tid)
+        if request.revision != old["revision"]:
+            # A response may have been lost after the transaction committed.
+            if db.execute(
+                "SELECT 1 FROM task_events WHERE task_id=? AND sequence=? AND id=?",
+                (tid, old["revision"], str(request.event)),
+            ).fetchone():
                 return old
-            assignments = ",".join(f"{k}=?" for k in diff)
-            db.execute(
-                f"UPDATE tasks SET {assignments},updated_at=?,revision=revision+1 WHERE id=? AND project_id=?",
-                (*diff.values(), stamp, tid, pid),
+            raise HTTPException(
+                409, "다른 화면에서 변경했습니다. 입력을 복사한 뒤 새로고침하세요."
             )
-            labels = {
-                "archive": "보관",
-                "unarchive": "보관 해제",
-                "trash": "휴지통 이동",
-                "restore": "복원",
-                "edit": "상태 변경" if "status" in diff else "속성 변경",
+        stamp = now()
+        diff = changes_for(db, old, request, stamp)
+        if position is not None and position != old["position"]:
+            diff["position"] = position
+        if not diff:
+            return old
+        assignments = ",".join(f"{k}=?" for k in diff)
+        db.execute(
+            f"UPDATE tasks SET {assignments},updated_at=?,revision=revision+1 WHERE id=? AND project_id=?",
+            (*diff.values(), stamp, tid, pid),
+        )
+        labels = {
+            "archive": "보관",
+            "unarchive": "보관 해제",
+            "trash": "휴지통 이동",
+            "restore": "복원",
+            "edit": "상태 변경" if "status" in diff else "속성 변경",
+        }
+        changes = {k: [old[k], v] for k, v in diff.items()}
+        return record(
+            db,
+            find(db, pid, tid),
+            str(request.event),
+            labels[request.action],
+            changes,
+            now(),
+        )
+
+    @router.post("/order")
+    def order(project: UUID, data: Order):
+        pid = str(project)
+        ids = list(map(str, data.ids))
+        conflict = HTTPException(
+            409, "목록이 변경됐습니다. 새로고침 후 다시 시도하세요."
+        )
+        with database() as db:
+            check_project(db, pid)
+            if not data.target:
+                groups = {
+                    r["id"]: r["position"]
+                    for r in db.execute(
+                        "SELECT * FROM categories WHERE project_id=?", (pid,)
+                    )
+                }
+                if groups != data.revisions or sorted(ids) != sorted(groups):
+                    raise conflict
+                db.executemany(
+                    "UPDATE categories SET position=? WHERE id=?", enumerate(ids, 1)
+                )
+                return [dict(category(db, pid, k)) for k in ids]
+            target = str(data.target)
+            category(db, pid, target)
+            rows = {
+                r["id"]: dict(r)
+                for r in db.execute(
+                    """SELECT * FROM tasks WHERE project_id=? AND (category_id=? OR id=?)
+                AND deleted_at IS NULL AND archived_at IS NULL""",
+                    (pid, target, str(data.moving)),
+                )
             }
-            changes = {k: [old[k], v] for k, v in diff.items()}
-            return record(
-                db,
-                find(db, pid, tid),
-                str(request.event),
-                labels[request.action],
-                changes,
-                now(),
-            )
+            if sorted(ids) != sorted(rows) or data.revisions != {
+                k: r["revision"] for k, r in rows.items()
+            }:
+                raise conflict
+            # Reuse the destination's position slots, leaving other groups untouched.
+            result = []
+            for key, pos in zip(ids, sorted(r["position"] for r in rows.values())):
+                old = rows[key]
+                if old["position"] == pos and old["category_id"] == target:
+                    continue
+                fields = {k: old[k] for k in Fields.model_fields}
+                fields["category_id"] = target
+                request = Update(
+                    revision=old["revision"],
+                    event=uuid4(),
+                    action="edit",
+                    fields=Fields(**fields),
+                )
+                result.append(apply(db, pid, key, request, pos))
+            return result
 
     @router.get("/{key}/events")
     def history(project: UUID, key: UUID):
