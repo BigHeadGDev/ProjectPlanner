@@ -47,6 +47,7 @@ def migrate_imports(db):
 
 class Choice(BaseModel):
     skip: bool = False
+    append_notes: bool = False
     group: str = ""
     name: str = ""
     link: str = ""
@@ -234,7 +235,9 @@ def plan(db, doc):
             or (tasks[prior["task_id"]] if prior else {})
         )
         candidates = set(aliases.get(pair or code, ())) | set(history[fp])
-        prefix, name = section(raw.get("category", item["heading"]))
+        prefix, name = section(
+            raw.get("category", item["heading"]), pair[0] if pair else None
+        )
         if not prefix:
             same = [g["code"] for g in groups.values() if g["name"] == name]
             prefix = same[0] if len(same) == 1 else pair[0] if pair else ""
@@ -310,6 +313,16 @@ def plan(db, doc):
             group, groups[group]["name"] if group in groups else name
         )
         fields, warnings = properties(raw, choice, old)
+        if item.get("notes"):
+            memo = old.get("memo", "")
+            additions = [fields.pop("memo", "")]
+            if choice.append_notes:
+                additions.extend(item["notes"])
+            for text in additions:
+                if text and text not in memo.splitlines() and text != memo:
+                    memo = memo + "\n" + text if memo else text
+            if memo:
+                fields["memo"] = memo
         if previous:
             for key in ("status", "kind"):
                 if not getattr(choice, key) and key in previous["fields"]:

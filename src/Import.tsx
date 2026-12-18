@@ -13,6 +13,7 @@ import "./import.css";
 
 type Project = { id: string; name: string };
 type Choice = {
+  append_notes?: boolean;
   group?: string;
   name?: string;
   status?: string;
@@ -37,6 +38,7 @@ type RecordTask = {
   deleted_at: string | null;
 };
 type Item = {
+  notes?: string[];
   index: number;
   heading: string;
   parents: string[];
@@ -449,6 +451,7 @@ export function ImportDialog({
                             : ""}
                           {r.raw.title}
                         </span>
+                        {r.notes && <i>메모 후보</i>}
                       </button>
                       <span>
                         {r.group} · {r.name}
@@ -470,6 +473,21 @@ export function ImportDialog({
                           </p>
                           {!!r.reasons.length && (
                             <p className="warning">{r.reasons.join(" · ")}</p>
+                          )}
+                          {r.notes && (
+                            <div className="noteProposal">
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={choice.append_notes ?? false}
+                                  onChange={(e) =>
+                                    edit({ append_notes: e.target.checked })
+                                  }
+                                />
+                                기존 메모에 부연 설명 추가
+                              </label>
+                              <p>{r.notes.join("\n")}</p>
+                            </div>
                           )}
                           {!r.target && candidates.length > 0 && (
                             <p>

@@ -1,6 +1,7 @@
 """Local, text-only recognition. No Markdown or HTML rendering."""
 
 import re
+from collections import Counter
 
 
 ALIASES = {
@@ -34,6 +35,11 @@ IDENT = re.compile(
 PREFIX = re.compile(
     r"^(?:\[([A-Za-z]+)\]|\(([A-Za-z]+)\)|([A-Za-z]+)\s*[:·–-])\s*(.*)$"
 )
+MULTI_PREFIX = re.compile(
+    r"^\[?([A-Z]+(?:\s*[/,&–—-]\s*[A-Z]+)+)\]?\s*(?:[:·]\s*|\s+)(.+)$"
+)
+NOTE = re.compile(r"^\[?([A-Za-z]+[-_]?[0-9]+)\]?\s*[:：]\s*(.+)$")
+MENTION = re.compile(r"(?<![A-Za-z0-9])([A-Za-z]+[-_]?[0-9]+)(?![A-Za-z0-9])")
 
 
 def column(label):
@@ -47,7 +53,11 @@ def cells(line):
     ]
 
 
-def section(heading):
+def section(heading, task_prefix=None):
+    mixed = MULTI_PREFIX.match(heading)
+    if mixed:
+        codes = re.findall("[A-Z]+", mixed[1])
+        return (task_prefix if task_prefix in codes else "", mixed[2])
     if re.fullmatch("[A-Z]{1,12}", heading):
         return heading, heading
     m = PREFIX.match(heading)
@@ -71,61 +81,37 @@ def task_text(text):
     return values
 
 
-def parse(source, mappings):
-    lines = source.lstrip("\ufeff").expandtabs(4).splitlines()
+def scan_tables(lines, mappings):
+    """Identify table boundaries before interpreting any bullets in a section."""
+    section_id = 0
+    table_sections = set()
     headings = []
-    stack = []
+    blocks = {}
     tables = []
-    rows = []
     fence = ""
-    last = None
-
-    def add(raw, parent=None):
-        nonlocal last
-        last = None
-        if not raw.get("title"):
-            return
-        path = [h[1] for h in headings if h[2] is None]
-        last = len(rows)
-        rows.append(
-            dict(
-                raw=raw, heading=path[-1] if path else "일반", path=path, parent=parent
-            )
-        )
-
     i = 0
     while i < len(lines):
         line = lines[i]
         i += 1
         stripped = line.strip()
         if fence:
+            lines[i - 1] = ""
             if stripped.startswith(fence):
                 fence = ""
             continue
         if stripped.startswith((chr(96) * 3, "~~~")):
             fence = stripped[:3]
-            last = None
+            lines[i - 1] = ""
             continue
         if not stripped:
             continue
         h = HEADING.match(line)
         if h:
-            stack = []
-            last = None
+            section_id = i
             level = len(h[1])
             headings = [v for v in headings if v[0] < level]
-            text = h[2].strip()
-            task_heading = re.match(r"^(?:작업|task)\s*[:：]\s*(.+)$", text, re.I)
-            if (IDENT.match(text) or CHECK.match(text) or task_heading) and not any(
-                REFERENCE.match(v[1]) for v in headings
-            ):
-                add(
-                    task_text(task_heading[1] if task_heading else text),
-                    next((v[2] for v in reversed(headings) if v[2] is not None), None),
-                )
-            headings.append((level, text, last))
+            headings.append((level, h[2].strip()))
             continue
-        parent = next((v[2] for v in reversed(headings) if v[2] is not None), None)
         reference = any(REFERENCE.match(v[1]) for v in headings)
         if (
             "|" in line
@@ -133,8 +119,7 @@ def parse(source, mappings):
             and "|" in lines[i]
             and all(re.fullmatch(r":?-+:?", x) for x in cells(lines[i]))
         ):
-            stack = []
-            last = None
+            start = i
             header = cells(line)
             auto = [column(s) for s in header]
             confident = (
@@ -157,17 +142,118 @@ def parse(source, mappings):
             ):
                 raise ValueError("표의 열 매핑을 확인하세요.")
             tables.append(dict(header=header, fields=fields))
+            if confident or "title" in fields:
+                table_sections.add(section_id)
+            records = []
             i += 1
             while i < len(lines) and "|" in lines[i] and not HEADING.match(lines[i]):
                 values = cells(lines[i])
                 i += 1
-                add({k: v for k, v in zip(fields, values) if k and v}, parent)
+                raw = {k: v for k, v in zip(fields, values) if k and v}
+                if raw.get("title"):
+                    records.append(raw)
+            blocks[start] = (i, records)
+    return tables, blocks, table_sections
+
+
+def parse(source, mappings):
+    lines = source.lstrip("\ufeff").expandtabs(4).splitlines()
+    tables, blocks, table_sections = scan_tables(lines, mappings)
+    explicit = Counter(
+        raw["code"]
+        for _, records in blocks.values()
+        for raw in records
+        if raw.get("code")
+    )
+    for line in lines:
+        bullet = ITEM.match(line)
+        body = bullet[2] if bullet else line.strip()
+        if CHECK.match(body) and (code := task_text(body).get("code")):
+            explicit[code] += 1
+    headings = []
+    stack = []
+    rows = []
+    notes = {}
+    last = None
+    section_id = 0
+    single_title = sum(bool(re.match(r"^ {0,3}#\s", line)) for line in lines) == 1
+
+    def add(raw, parent=None):
+        nonlocal last
+        last = None
+        if not raw.get("title"):
+            return
+        path = [h[1] for h in headings if h[2] is None]
+        last = len(rows)
+        rows.append(
+            dict(
+                raw=raw, heading=path[-1] if path else "일반", path=path, parent=parent
+            )
+        )
+
+    def reference_note(body):
+        match = NOTE.match(body)
+        if not match or match[1] not in explicit:
+            leading = IDENT.match(body)
+            return bool(leading and (leading[1] or leading[2]) in explicit)
+        code, text = match.groups()
+        # Other document IDs and additional labelled clauses make attribution ambiguous.
+        if explicit[code] == 1 and not any(
+            m[1] != code
+            and (m[1] in explicit or text[m.end() :].lstrip().startswith((":", "：")))
+            for m in MENTION.finditer(text)
+        ):
+            notes.setdefault(code, []).append(text)
+        return True
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        stripped = line.strip()
+        if not stripped:
+            continue
+        h = HEADING.match(line)
+        if h:
+            section_id = i
+            stack = []
+            last = None
+            level = len(h[1])
+            headings = [v for v in headings if v[0] < level]
+            text = h[2].strip()
+            task_heading = re.match(r"^(?:작업|task)\s*[:：]\s*(.+)$", text, re.I)
+            document_title = level == 1 and single_title and bool(table_sections)
+            if not any(REFERENCE.match(v[1]) for v in headings) and (
+                task_heading
+                or CHECK.match(text)
+                or (
+                    not document_title
+                    and IDENT.match(text)
+                    and not reference_note(text)
+                )
+            ):
+                add(
+                    task_text(task_heading[1] if task_heading else text),
+                    next((v[2] for v in reversed(headings) if v[2] is not None), None),
+                )
+            headings.append((level, text, last))
+            continue
+        parent = next((v[2] for v in reversed(headings) if v[2] is not None), None)
+        if i in blocks:
+            i, records = blocks[i]
+            for raw in records:
+                add(raw, parent)
+            stack = []
             last = None
             continue
-        if reference:
+        if any(REFERENCE.match(v[1]) for v in headings):
             continue
         bullet = ITEM.match(line)
         body = bullet[2].strip() if bullet else stripped
+        if not CHECK.match(body) and reference_note(body):
+            last = None
+            stack = []
+            continue
         prop = re.match(r"^(?:\*\*)?([^:：]{1,20})[:：]\s*(.*)", body)
         if (
             prop
@@ -181,12 +267,14 @@ def parse(source, mappings):
             depth = len(bullet[1])
             while stack and stack[-1][0] >= depth:
                 stack.pop()
-            if (
-                CHECK.match(body)
-                or IDENT.match(body)
-                or stack
-                or parent is not None
-                or (headings and not body.startswith(("[", "http")))
+            if CHECK.match(body) or (
+                section_id not in table_sections
+                and (
+                    IDENT.match(body)
+                    or stack
+                    or parent is not None
+                    or not body.startswith(("[", "http"))
+                )
             ):
                 add(task_text(body), stack[-1][1] if stack else parent)
                 if last is not None:
@@ -196,7 +284,11 @@ def parse(source, mappings):
             stack = []
         else:
             add(task_text(stripped), parent)
+    counts = Counter(row["raw"].get("code") for row in rows)
     for row in rows:
+        code = row["raw"].get("code")
+        if code in notes and counts[code] == 1:
+            row["notes"] = list(dict.fromkeys(notes[code]))
         parents = []
         p = row["parent"]
         while p is not None:

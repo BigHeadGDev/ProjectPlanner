@@ -217,6 +217,23 @@
 .compare time {
   margin-right: 6px;
 }
+.importline i {
+  flex: none;
+}
+.noteProposal {
+  padding: 4px 12px;
+  border-left: 2px solid #a797ff;
+  background: #242332;
+}
+.importer .noteProposal label {
+  display: flex;
+  color: #d3caff;
+}
+.noteProposal input[type="checkbox"] {
+  width: 15px;
+  margin: 0;
+  accent-color: #9884ef;
+}
 .choices {
   display: grid;
   grid-template-columns: 1fr 1fr;
