@@ -78,12 +78,18 @@ def reserve_existing(db, pid):
                 reserve(db, pid, value)
 
 
-def reserve(db, pid, code):
-    match = re.fullmatch(r"([A-Za-z][A-Za-z0-9]*)-([0-9]{1,18})", code)
+def number_key(code):
+    match = re.fullmatch(r"([A-Za-z]+)[-_]?([0-9]+)", code)
     if match:
+        return match[1].upper(), match[2].lstrip("0") or "0"
+
+
+def reserve(db, pid, code):
+    key = number_key(code)
+    if key and len(key[1]) <= 18:
         db.execute(
             "UPDATE categories SET next_number=max(next_number,?) WHERE project_id=? AND code=?",
-            (int(match[2]) + 1, pid, match[1].upper()),
+            (int(key[1]) + 1, pid, key[0]),
         )
 
 
@@ -151,6 +157,11 @@ def category_routes(router, database, check_project):
                 (key, pid, data.name, code, pid),
             )
             reserve_existing(db, pid)
+            for (source_code,) in db.execute(
+                "SELECT source_code FROM import_items WHERE project_id=? AND source_code IS NOT NULL",
+                (pid,),
+            ):
+                reserve(db, pid, source_code)
             return category(db, pid, key)
 
     @router.put("/categories/{key}")

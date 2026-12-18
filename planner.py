@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 from tasks import migrate_tasks, task_router
 from categories import migrate_categories
+from imports import import_router, migrate_imports
 
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
@@ -58,7 +59,10 @@ def migrate():
             version = 2
         if version == 2:
             migrate_categories(db)
-        elif version != 3:
+            version = 3
+        if version == 3:
+            migrate_imports(db)
+        elif version != 4:
             raise RuntimeError(
                 "지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요."
             )
@@ -107,6 +111,7 @@ def now():
 
 
 app.include_router(task_router(database, now))
+app.include_router(import_router(database, now))
 
 
 @app.post("/api/projects")

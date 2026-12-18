@@ -75,7 +75,7 @@ def find(db, project, key):
     return dict(row)
 
 
-def record(db, task, event, action, changes, recorded):
+def record(db, task, event, action, changes, recorded, actor="로컬 사용자"):
     db.execute(
         """INSERT INTO task_events
         (id,project_id,task_id,sequence,occurred_at,recorded_at,actor,action,changes)
@@ -87,7 +87,7 @@ def record(db, task, event, action, changes, recorded):
             task["revision"],
             task["updated_at"],
             recorded,
-            "로컬 사용자",
+            actor,
             action,
             json.dumps(changes, ensure_ascii=False),
         ),
