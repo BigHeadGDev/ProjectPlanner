@@ -75,7 +75,7 @@ with tempfile.TemporaryDirectory() as tmp, socket.socket() as other:
             expect(row).to_contain_text("제작")
             row.get_by_title("보관", exact=True).click()
             expect(row).to_have_count(0)
-            click("보관함")
+            click("프로젝트 보관함")
             row.get_by_title("보관 해제").click()
             expect(row).to_have_count(0)
             click("프로젝트")

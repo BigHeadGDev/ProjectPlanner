@@ -11,11 +11,10 @@ import {
   ArchiveRestore,
   Database,
   FolderOpen,
-  ListChecks,
-  ArrowLeft,
   X,
 } from "lucide-react";
 import "./style.css";
+import { Tasks, type Navigator } from "./Tasks";
 
 type Project = {
   id: string;
@@ -88,7 +87,9 @@ function App() {
     dialog.current!.showModal();
     input.current!.select();
   }
-  function go(next: typeof view) {
+  const tasks = useRef<Navigator>(null);
+  async function go(next: typeof view) {
+    if (tasks.current && !(await tasks.current.leave())) return;
     search("");
     setView(next);
   }
@@ -112,7 +113,7 @@ function App() {
           onClick={() => go("archive")}
         >
           <Archive />
-          보관함
+          프로젝트 보관함
         </button>
         {current && (
           <>
@@ -120,7 +121,7 @@ function App() {
             <button
               className={work ? "active" : ""}
               onClick={() => change("/" + current.id + "/select")}
-              disabled={busy}
+              disabled={busy || !!work}
             >
               <FolderOpen />
               <span>{current.name}</span>
@@ -142,7 +143,7 @@ function App() {
             </>
           )}
         </header>
-        <section>
+        <section className={work ? "work" : ""}>
           {error && (
             <p role="alert">
               저장 상태를 확인할 수 없습니다.{" "}
@@ -150,18 +151,13 @@ function App() {
             </p>
           )}
           {work ? (
-            <>
-              <button onClick={() => go("list")}>
-                <ArrowLeft />
-                프로젝트 목록
-              </button>
-              <h1>{current.name}</h1>
-              <article>
-                <ListChecks size={38} />
-                <h3>아직 작업이 없습니다</h3>현재 버전에서는 프로젝트만 관리할
-                수 있습니다.
-              </article>
-            </>
+            <Tasks
+              ref={tasks}
+              key={current.id}
+              name={current.name}
+              project={current.id}
+              back={() => go("list")}
+            />
           ) : (
             <>
               <div className="bar">
