@@ -1,6 +1,6 @@
 # Project Planner
 
-Windows에서 여러 프로젝트의 작업과 변경 이력을 관리하는 한국어 오프라인 웹 앱입니다. 시작하면 마지막으로 선택한 프로젝트가 열립니다.
+Windows에서 여러 프로젝트를 카테고리별 체크리스트로 관리하고 변경 이력을 자동으로 기록하는 한국어 오프라인 웹 앱입니다. 시작하면 마지막으로 선택한 프로젝트가 열립니다.
 
 ## 작업 관리
 
@@ -30,12 +30,8 @@ npm run build
 - 서버를 종료하려면 처음 열린 실행 창에서 **Enter**를 누릅니다. 탭만 닫으면 계속 실행됩니다.
 - 포트 충돌 시 PowerShell에서 `$env:PLANNER_PORT = '47822'` 설정 후 `.\Start.cmd`를 실행합니다. 기존 프로세스는 건드리지 않습니다.
 
-## 저장과 개발
+## 데이터 저장 위치
 
-SQLite 파일은 `%LOCALAPPDATA%\ProjectPlanner\planner.sqlite3`입니다. 테스트할 때는 실행 전에 환경 변수 `PLANNER_HOME`에 별도 디렉터리를 지정합니다. Git과 별도 기록 저장소는 필요하지 않습니다.
-
-React·TypeScript·Lucide 화면을 Vite로 빌드하면 Python FastAPI·Uvicorn이 dist와 API를 함께 제공합니다. 화면 수정 후 다시 빌드하고 서버 변경 후 재시작하세요.
-
-Edge가 설치된 환경에서 선택적으로 `uv pip install playwright` 후 `.\.venv\Scripts\python.exe tests\roadmap_smoke.py`로 임시 DB를 사용하는 로드맵 검증을 실행합니다. 작업 관리 검증은 tests/tasks_smoke.py, 프로젝트 관리 검증은 tests/smoke.py에 있습니다. 캡처는 screenshots 폴더에 남습니다.
+SQLite 파일은 `%LOCALAPPDATA%\ProjectPlanner\planner.sqlite3`입니다. Git과 별도 기록 저장소는 필요하지 않습니다.
 
 [개발 명세](docs/PROJECT_SPEC.md) · [진행 상황과 설계](docs/DEVELOPMENT_PLAN.md)
