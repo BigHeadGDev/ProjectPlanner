@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         page.goto(url)
         expect(page.locator("h1")).to_have_text("포트폴리오 개편")
         with closing(sqlite3.connect(file)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 3
+            assert db.execute("PRAGMA user_version").fetchone()[0] == 4
             assert db.execute(
                 "SELECT id,name FROM projects ORDER BY rowid"
             ).fetchall() == [(a, "포트폴리오 개편"), (b, "독서 기록")]

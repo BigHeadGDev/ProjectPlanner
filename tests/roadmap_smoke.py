@@ -124,7 +124,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             and get(path + "/" + legacy + "/events")[0]["action"] == "생성"
         )
         with closing(sqlite3.connect(file)) as db:
-            assert db.execute("PRAGMA user_version").fetchone()[0] == 3
+            assert db.execute("PRAGMA user_version").fetchone()[0] == 4
         other = path.replace(a, b)
 
         def post(route, data):
