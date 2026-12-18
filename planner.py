@@ -7,7 +7,7 @@ import sqlite3
 import threading
 import time
 import webbrowser
-from contextlib import closing, contextmanager
+from contextlib import asynccontextmanager, closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -16,9 +16,11 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
-from tasks import migrate_tasks, task_router
+
 from categories import migrate_categories
 from imports import import_router, migrate_imports
+from sync_files import Sync, migrate_sync
+from tasks import migrate_tasks, task_router
 
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
@@ -28,7 +30,18 @@ ROOT = Path(
 ).resolve()
 INSTANCE = hashlib.sha256(str(ROOT).lower().encode()).hexdigest()
 DIST = Path(__file__).parent / "dist"
-app = FastAPI(openapi_url=None)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    sync.start()
+    try:
+        yield
+    finally:
+        sync.finish()
+
+
+app = FastAPI(openapi_url=None, lifespan=lifespan)
 desktop = False
 
 
@@ -63,7 +76,10 @@ def migrate():
             version = 3
         if version == 3:
             migrate_imports(db)
-        elif version != 4:
+            version = 4
+        if version == 4:
+            migrate_sync(db)
+        elif version != 5:
             raise RuntimeError(
                 "지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요."
             )
@@ -111,6 +127,8 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+sync = Sync(ROOT, database, now)
+app.include_router(sync.router)
 app.include_router(task_router(database, now))
 app.include_router(import_router(database, now))
 
