@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Layers,
+  FileUp,
   LayoutGrid,
   Archive,
   Plus,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import { Tasks, type Navigator } from "./Tasks";
+import { ImportDialog } from "./Import";
 
 type Project = {
   id: string;
@@ -31,6 +33,7 @@ const date = new Intl.DateTimeFormat("ko-KR", {
 const endpoint = "/api/projects";
 
 function App() {
+  const [importing, startImport] = useState(false);
   const [data, setData] = useState<State>({ items: [], selected: null });
   const [view, setView] = useState<"list" | "archive" | "work">("list");
   const [query, search] = useState("");
@@ -115,6 +118,16 @@ function App() {
           <Archive />
           프로젝트 보관함
         </button>
+        <button
+          disabled={busy || error}
+          onClick={async () => {
+            if (!tasks.current || (await tasks.current.leave()))
+              startImport(true);
+          }}
+        >
+          <FileUp />
+          Markdown 가져오기
+        </button>
         {current && (
           <>
             <small>마지막 프로젝트</small>
@@ -133,6 +146,13 @@ function App() {
           로컬 저장소
         </footer>
       </aside>
+      {importing && (
+        <ImportDialog
+          projects={data.items.filter((p) => !p.archived_at)}
+          target={work ? current.id : undefined}
+          close={() => startImport(false)}
+        />
+      )}
       <main>
         <header>
           워크스페이스 <ChevronRight /> {archived ? "보관함" : "프로젝트"}{" "}

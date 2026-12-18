@@ -134,6 +134,16 @@ export function Roadmap({
   const [adding, addTo] = useState("");
   const [hide, setHide] = useState(false);
   const all = groups.every((g) => fold.includes(g.id));
+  const byId = new Map(items.map((t) => [t.id, t]));
+  function indent(t: Task) {
+    let depth = 0;
+    let parent = t.parent_id;
+    while (parent && depth < 6) {
+      depth++;
+      parent = byId.get(parent)?.parent_id ?? null;
+    }
+    return depth * 14;
+  }
   function status(task: Task, state: string) {
     void transition(async () => {
       const t = latest(task);
@@ -228,6 +238,9 @@ export function Roadmap({
                   className="taskrow"
                   data-selected={t.id === selected}
                   data-state={t.status}
+                  style={
+                    t.parent_id ? { paddingLeft: 6 + indent(t) } : undefined
+                  }
                 >
                   <button
                     className="check"
@@ -254,7 +267,10 @@ export function Roadmap({
                   </button>
                   <button className="tasklink" onClick={() => open(t)}>
                     <span title={t.code}>{t.code}</span>
-                    <span title={t.title}>{t.title}</span>
+                    <span title={t.title}>
+                      {t.parent_id ? "↳ " : ""}
+                      {t.title}
+                    </span>
                     {(!cycle[t.status] || !!tab) && <i>{display(t.status)}</i>}
                   </button>
                   {!tab && (

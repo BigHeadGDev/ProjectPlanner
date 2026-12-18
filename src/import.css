@@ -1,0 +1,244 @@
+.importer {
+  width: min(1140px, 96vw);
+  height: min(850px, 94dvh);
+  max-width: 96vw;
+  max-height: 94dvh;
+  color: #eeeef6;
+  padding: 0;
+  background: #15161c;
+}
+.importer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.importer > .bar,
+.destination,
+.counts,
+.importfoot,
+.importer [role="alert"] {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.importer strong {
+  padding: 0;
+}
+.importer button {
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.importer button:disabled {
+  opacity: 0.5;
+}
+.importer select,
+.importer input:not([type="checkbox"]) {
+  background: #101116;
+  border: 1px solid #353644;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font:
+    13px "Malgun Gothic",
+    sans-serif;
+  color: #eeeef6;
+  width: 100%;
+  min-width: 0;
+}
+.importer input:focus,
+.importer select:focus {
+  outline: 1px solid #9888ef;
+}
+.importer .destination > *:not(svg) {
+  width: auto;
+  max-width: 240px;
+}
+.destination button:first-of-type {
+  margin-left: auto;
+}
+.importer .dropzone {
+  margin: 24px;
+  flex: 1;
+  justify-content: center;
+  flex-direction: column;
+  border: 1px dashed #63578d;
+  font-size: 16px;
+  background: #1c1b29;
+}
+.dropzone svg {
+  width: 34px;
+  height: 34px;
+  color: #ab97ff;
+}
+.importer small {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+.importer [role="alert"],
+.warning {
+  color: #ffb38f;
+}
+.mapping {
+  padding: 12px 24px;
+  overflow: auto;
+  max-height: 28vh;
+  border-bottom: 1px solid var(--line);
+}
+.mapping summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #bfb1ff;
+}
+.mapping > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.importer label {
+  display: block;
+  margin: 8px 0;
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 12px;
+}
+.mapping label {
+  min-width: 110px;
+}
+.importer label > * {
+  margin-top: 5px;
+}
+.counts {
+  color: var(--muted);
+  font-size: 13px;
+}
+.counts span {
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: #20212c;
+}
+.counts b {
+  margin-left: 5px;
+  line-height: 1;
+  background: none;
+}
+[data-type="신규"] {
+  --mark: #68d9b0;
+}
+[data-type="변경"] {
+  --mark: #91c2ff;
+}
+[data-type="충돌"] {
+  --mark: #ffbb84;
+}
+[data-type="제외"] {
+  --mark: #888a99;
+}
+.counts span,
+.flag {
+  color: var(--mark, #bbbace);
+}
+.counts button,
+.importfoot button:nth-last-child(2) {
+  margin-left: auto;
+}
+.counts button[aria-pressed="true"] {
+  color: #b9abff;
+  background: #302945;
+}
+.review,
+.raw {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+.raw {
+  padding: 16px 24px;
+}
+.raw pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.importline {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 36px 82px 105px minmax(160px, 1fr) 18% 95px;
+  gap: 10px;
+  min-height: 43px;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: #c7c8d3;
+  min-width: 720px;
+}
+.importline input {
+  accent-color: #9884ef;
+  width: 15px;
+  height: 15px;
+}
+.importline button {
+  color: #f3f3fa;
+  text-align: left;
+  padding-left: 0;
+}
+.importline button[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.importline.legend {
+  position: sticky;
+  top: 0;
+  background: #20212a;
+  font-size: 12px;
+  color: #acaebc;
+  min-height: 34px;
+}
+.importline:hover {
+  background: #21222c;
+}
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 46%;
+  gap: 28px;
+  padding: 18px 28px;
+  background: #1b1c26;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.compare p {
+  white-space: pre-wrap;
+  margin: 6px 0;
+}
+.compare time {
+  margin-right: 6px;
+}
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  align-content: start;
+}
+.choices label:first-child,
+.choices small {
+  grid-column: span 2;
+}
+.importfoot {
+  border-top: 1px solid var(--line);
+  margin-top: auto;
+}
+.importfoot .primary {
+  padding: 10px 18px;
+}
+@media (max-width: 800px) {
+  .compare {
+    grid-template-columns: 1fr;
+  }
+  .importer .destination > *:not(svg) {
+    max-width: 170px;
+  }
+}

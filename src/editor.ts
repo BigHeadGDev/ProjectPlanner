@@ -28,6 +28,9 @@ export type Task = Fields &
     id: string;
     revision: number;
     position: number;
+    parent_id: string | null;
+    imported_at: string | null;
+    date_sources: string;
   };
 export type Action = "archive" | "unarchive" | "trash" | "restore";
 type Entry = { event: string; fields: Fields };

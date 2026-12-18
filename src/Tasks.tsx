@@ -33,7 +33,13 @@ const options = {
   priority: ["긴급", "높음", "보통", "낮음"],
   kind: ["필수", "선택", "후보"],
 };
-const names = { ...labels, ...dates, category: "카테고리", position: "순서" };
+const names = {
+  ...labels,
+  ...dates,
+  category: "카테고리",
+  position: "순서",
+  parent_id: "상위 작업",
+};
 const format = (stamp: string | null) =>
   stamp ? new Date(stamp).toLocaleString("ko-KR") : "—";
 type EventRow = {
@@ -397,9 +403,21 @@ export function Tasks({
                   {Object.entries(dates).map(([key, v]) => (
                     <div key={key}>
                       <dt>{v}</dt>
-                      <dd>{format(current[key as keyof typeof dates])}</dd>
+                      <dd>
+                        {key === "created_at" &&
+                        JSON.parse(current.date_sources).created_at
+                          ?.accuracy === "미상"
+                          ? "미상"
+                          : format(current[key as keyof typeof dates])}
+                      </dd>
                     </div>
                   ))}
+                  {current.imported_at && (
+                    <div>
+                      <dt>가져오기</dt>
+                      <dd>{format(current.imported_at)}</dd>
+                    </div>
+                  )}
                 </dl>
               </details>
             </>
