@@ -26,11 +26,16 @@ if (!(Test-Path -LiteralPath $output)) {
     }
     Invoke-BuildStep node @("node_modules/typescript/bin/tsc","--noEmit")
     Invoke-BuildStep node @("node_modules/vite/bin/vite.js","build")
-    Invoke-BuildStep $python @("-m","PyInstaller","--noconfirm","--windowed","--onedir",
-        "--name","ProjectPlanner","--icon","assets/Planner-Mixed.ico",
-        "--add-data","assets:assets","--add-data","dist:dist",
-        "--distpath",$output,"--specpath",".","--log-level","WARN","desktop.py")
+    $savedPath = $env:Path
+    try {
+        $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+        Invoke-BuildStep $python @("-I","-B","-m","PyInstaller","--clean","--noconfirm",
+            "--distpath",$output,"--log-level","WARN","windows.spec")
+    } finally {
+        $env:Path = $savedPath
+    }
     if (!(Test-Path -LiteralPath $exe)) { throw "Missing executable" }
+    Invoke-BuildStep $python @("-I","-B","package_release.py",$output,$version)
     Set-Content -LiteralPath (Join-Path $output "VERSION") -Value $version
     Write-Output "Check $exe then run .\package.ps1 -Promote -Candidate $Candidate"
     return
