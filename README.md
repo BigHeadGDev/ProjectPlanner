@@ -12,7 +12,8 @@
 </p>
 
 <p align="center">
-  <a href="#배포-안내">배포 안내</a> ·
+  <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases/download/v1.2.0/ProjectPlanner-v1.2.0-Windows-x64.zip">Windows x64 최신 버전 다운로드 (v1.2.0)</a> ·
+  <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases">GitHub Releases</a> ·
   <a href="#빠른-시작">빠른 시작</a> ·
   <a href="docs/USER_GUIDE.md">사용자 가이드</a> ·
   <a href="docs/DEVELOPMENT.md">개발자 문서</a>
@@ -37,17 +38,16 @@ Project Planner는 여러 프로젝트의 작업과 의사결정을 내 PC에 �
 
 ## 배포 안내
 
-**v1.2.0은 공개 배포 준비 중입니다.** 현재 GitHub Releases에 다운로드할 실행용 ZIP이 없습니다.
-GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하려면 [개발 환경 설치](docs/DEVELOPMENT.md)를 참고하세요.
+[v1.2.0 릴리스 노트](https://github.com/BigHeadGDev/ProjectPlanner/releases/tag/v1.2.0)에서 설치 안내와 실행용 ZIP의 SHA-256을 확인하세요.
 
-<!-- 최초 공개 후 위 배포 상태와 상단 배포 안내를 실제 릴리스 자산 링크로 교체합니다. -->
+GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하려면 [개발 환경 설치](docs/DEVELOPMENT.md)를 참고하세요.
 
 ## 빠른 시작
 
 아래는 실행용 ZIP을 받은 뒤의 절차입니다. Windows 10·11 x64에서 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)과 [Visual C++ v14 재배포 패키지(x64)](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist/)가 필요합니다.
 배포본은 Python이나 Node.js를 따로 설치하지 않아도 됩니다.
 
-1. 배포가 시작되면 GitHub Releases에서 `ProjectPlanner-v1.2.0-Windows-x64.zip`을 다운로드합니다.
+1. [ProjectPlanner-v1.2.0-Windows-x64.zip](https://github.com/BigHeadGDev/ProjectPlanner/releases/download/v1.2.0/ProjectPlanner-v1.2.0-Windows-x64.zip)을 다운로드합니다.
 2. ZIP을 **모두 압축 풀기**로 풀고 `ProjectPlanner` 폴더를 엽니다.
 3. `_internal` 폴더를 그대로 둔 채 옆의 **ProjectPlanner.exe**를 실행합니다.
 4. **새 프로젝트**로 시작하거나 **Markdown 가져오기**에서 기존 계획서를 선택합니다.
