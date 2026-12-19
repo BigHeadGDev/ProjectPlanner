@@ -1,3 +1,4 @@
+import { LongText, Links, Exchange } from "./RecordTools";
 import { useEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X, Plus, Copy, Download, ArrowLeft, BookOpen } from "lucide-react";
@@ -89,11 +90,13 @@ function Checks({
 }
 
 export function useContextPanel({ project, tasks, groups, flush }: Props) {
+  const [wide,expand]=useState(false);
   const root = "/api/projects/" + project + "/context";
   const dialog = useRef<HTMLDialogElement>(null);
   const [data, set] = useState<Info>();
   const [page, nav] = useState("decisions");
   const [draft, edit] = useState<Row>();
+  const [generation,renew]=useState(0);
   const [history, events] = useState<Event[]>([]);
   const [query, search] = useState("");
   const [status, filter] = useState("");
@@ -136,7 +139,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
     }
   }
   function discard() {
-    if (dirty && !confirm("저장하지 않은 입력을 버릴까요?")) return false;
+    if ((dirty || dialog.current?.querySelector(".exchange[data-applying=true]")) && !confirm("저장하지 않은 입력을 버릴까요?")) return false;
     mark(false);
     return true;
   }
@@ -144,6 +147,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
     const changes = row.id
       ? await api<Event[]>(root + "/" + row.id + "/events")
       : [];
+    renew(n=>n+1);
     edit(row);
     events(changes);
     archive(!!row.archived_at);
@@ -198,7 +202,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
         .includes(query.trim().toLowerCase()),
   );
   const go = (next: string) => {
-    if (!discard()) return;
+    if (next===page || !discard()) return;
     nav(next);
     edit(undefined);
     fail("");
@@ -208,12 +212,19 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
   async function loadOnly() {
     await load();
   }
+  useEffect(()=>{
+    function guard(e:BeforeUnloadEvent){if(dirty||busy||dialog.current?.querySelector("[data-applying=true]")){e.preventDefault();e.returnValue=true}}
+    window.addEventListener("beforeunload",guard)
+    return ()=>window.removeEventListener("beforeunload",guard)
+  },[dirty,busy])
   const panel = (
     <dialog
-      className="ctx"
+      className={"ctx"+(wide?" wide":"")} spellCheck={false}
       ref={dialog}
       data-applying={busy || dirty}
+      onClose={e=>{if(e.target===e.currentTarget){nav("decisions");edit(undefined)}}}
       onCancel={(e) => {
+        if(e.target!==e.currentTarget)return;
         if (busy || !discard()) e.preventDefault();
       }}
     >
@@ -222,6 +233,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
           <BookOpen />
           프로젝트 기록
         </strong>
+        <button style={{marginLeft:"auto"}} aria-pressed={wide} onClick={()=>expand(!wide)}>{wide?"축소":"확대"}</button>
         <button
           title="기록 닫기"
           disabled={busy}
@@ -232,12 +244,12 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
           <X />
         </button>
       </div>
-      <fieldset disabled={busy}>
+      <div className="ctxFrame" inert={busy}>
         <div className="ctxTabs">
           {[
             ["decisions", "의사결정"],
             ["info", "기본 정보"],
-            ["handoff", "AI 인계"],
+            ["handoff", "AI 인계"],["records","기록 Markdown"],
           ].map(([k, v]) => (
             <button key={k} aria-pressed={page === k} onClick={() => go(k)}>
               {v}
@@ -246,31 +258,22 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
         </div>
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
+        <div className="ctxBody" key={page} tabIndex={0}>
         {data &&
-          (page === "info" ? (
+          (page==="records"?<Exchange {...{project,rows,run,notify}} reload={loadOnly}/>:page === "info" ? (
             <>
               <p>
                 모두 선택 사항입니다. 작업 원칙은 참고 자료와 구분해 인계합니다.
               </p>
               <div className="ctxGrid">
                 {Object.entries(profileFields).map(([k, label]) => (
-                  <label key={k}>
-                    {label}
-                    <textarea
-                      rows={4}
-                      value={data.profile[k] || ""}
-                      onChange={(e) => {
-                        mark(true);
-                        set({
-                          ...data,
-                          profile: { ...data.profile, [k]: e.target.value },
-                        });
-                      }}
-                    />
-                  </label>
+                  <LongText key={k} label={label} value={data.profile[k]||""} change={v=>{
+                    mark(true);set({...data,profile:{...data.profile,[k]:v}})
+                  }}/>
                 ))}
               </div>
               <div className="actions">
+                <button onClick={()=>{if(discard())void run(loadOnly)}}>취소</button>
                 <button
                   className="primary"
                   onClick={() =>
@@ -300,7 +303,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
             />
           ) : (
             <div className="ctxSplit">
-              <div className="ctxList">
+              <div className="ctxList" tabIndex={0}>
                 <input
                   type="search"
                   placeholder="결정, 작업 ID 검색"
@@ -355,7 +358,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
                   ))}
                 </div>
               </div>
-              <div className="ctxEdit" key={draft?.id || "new"}>
+              <div className="ctxEdit" tabIndex={0} key={generation}>
                 {draft ? (
                   <>
                     <label>
@@ -365,14 +368,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
                         onChange={(e) => change({ title: e.target.value })}
                       />
                     </label>
-                    <label>
-                      결정 내용
-                      <textarea
-                        rows={4}
-                        value={draft.body}
-                        onChange={(e) => change({ body: e.target.value })}
-                      />
-                    </label>
+                    <LongText label="결정 내용" value={draft.body} change={body=>change({body})}/>
                     <div className="ctxRow">
                       <select
                         aria-label="결정 상태"
@@ -411,16 +407,14 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
                         {rows.find((r) => r.id === draft.replaces)?.title}
                       </p>
                     )}
-                    {draft.task_ids.map((id) => (
-                      <p key={id}>↳ {name(id)}</p>
-                    ))}
+                    <Links tasks={tasks} groups={groups} ids={draft.task_ids} change={task_ids=>change({task_ids})}/>
+                    {([["background","alternatives","reason"],["risks"],["commits","files"]] as (keyof typeof extras)[][]).map(keys=>
+                      <details key={keys[0]}>
+                        <summary>{keys.map(k=>extras[k]).join(" · ")} {keys.some(k=>draft[k])?"● 작성됨":""}</summary>
+                        {keys.map(k=><LongText key={k} label={extras[k]} rows={3} value={draft[k]} change={v=>change({[k]:v})}/>)}
+                      </details>)}
                     <details>
-                      <summary>추가 설정 · 작업 연결 및 결정 대체</summary>
-                      <Checks
-                        items={taskChoices}
-                        ids={draft.task_ids}
-                        change={(task_ids) => change({ task_ids })}
-                      />
+                      <summary>이전 결정 대체 {draft.replaces?"● 선택됨":""}</summary>
                       {!draft.successor && (
                         <label>
                           채택 시 대체할 이전 결정
@@ -449,16 +443,6 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
                           </select>
                         </label>
                       )}
-                      {Object.entries(extras).map(([k, label]) => (
-                        <label key={k}>
-                          {label}
-                          <textarea
-                            rows={2}
-                            value={draft[k as keyof typeof extras]}
-                            onChange={(e) => change({ [k]: e.target.value })}
-                          />
-                        </label>
-                      ))}
                     </details>
                     {draft.id && (
                       <details>
@@ -503,6 +487,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
                       </details>
                     )}
                     <div className="actions">
+                      <button onClick={()=>{if(discard())edit(undefined)}}>취소</button>
                       {draft.id && (
                         <button
                           disabled={dirty}
@@ -543,7 +528,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
               </div>
             </div>
           ))}
-      </fieldset>
+      </div></div>
     </dialog>
   );
   return { panel: createPortal(panel, document.body), open, rows };

@@ -118,9 +118,9 @@ def persist(db, row, action):
     )
 
 
-def save(db, pid, form, stamp):
+def save(db, pid, form, stamp, *, new_id=None):
     rows = {r["id"]: r for r in context(db, pid)["rows"]}
-    key = str(form.id or uuid4())
+    key = str(form.id or new_id or uuid4())
     old = rows.get(key)
     ensure(
         (old and old["revision"] == form.revision)
@@ -213,6 +213,12 @@ def router(database, now):
         with database() as db:
             check_project(db, str(pid))
             return save(db, str(pid), form, now())
+
+    @api.post("/records")
+    def records(pid: UUID, body: dict):
+        from records import exchange
+        with database() as db:
+            return exchange(db, str(pid), body, now)
 
     @api.get("/{key}/events")
     def history(pid: UUID, key: UUID):

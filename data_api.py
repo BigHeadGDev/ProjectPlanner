@@ -107,6 +107,11 @@ def routes(service):
     @router.post("/export/{pid}")
     def export(pid: UUID, body: dict):
         with guard():
+            if "records" in body:
+                from records import export as export_records
+                with service.database() as db:
+                    text = export_records(db, str(pid), body["records"])
+                return send(text.encode(), "md", "PROJECT_RECORDS")
             if "handoff" in body:
                 text = preview(pid, Options(**body["handoff"]))
                 require(text == body["text"], "내용이 변경되었습니다. 다시 미리보세요.")

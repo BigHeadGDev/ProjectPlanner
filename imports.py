@@ -131,6 +131,8 @@ def plan(db, doc):
                 for i, table in enumerate(json.loads(saved[0])["tables"])
             }
     try:
+        if "document_type: project-planner-records" in doc.source[:256]:
+            raise ValueError("프로젝트 기록 탭에서 가져오세요.")
         tables, source = parse(doc.source, columns | doc.columns)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
