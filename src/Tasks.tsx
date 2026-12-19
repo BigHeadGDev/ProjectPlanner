@@ -26,6 +26,7 @@ import {
   type Field,
 } from "./editor";
 import { Roadmap, type Category } from "./Roadmap";
+import { useContextPanel } from "./Context";
 import "./tasks.css";
 
 import { options, display } from "./management";
@@ -146,6 +147,12 @@ export function Tasks({
   const editor = useEditor(url, update);
   const { draft, edit } = editor;
   const current = editor.saved.current;
+  const records = useContextPanel({
+    project,
+    tasks: items,
+    groups,
+    flush: () => transition(() => {}),
+  });
   const visible = items.filter((t) => scope(t) === tab);
 
   function load() {
@@ -240,6 +247,7 @@ export function Tasks({
       style={{ "--width": width + "px" } as React.CSSProperties}
       className={"workspace" + (draft ? " split" : "")}
     >
+      {records.panel}
       <div className="tasks">
         <div className="bar">
           <h1>{name}</h1>
@@ -269,6 +277,9 @@ export function Tasks({
               {v} <em>{items.filter((t) => scope(t) === i).length}</em>
             </button>
           ))}
+          <button className="ctxTrigger" onClick={() => records.open()}>
+            결정·인계
+          </button>
         </nav>
         {error && (
           <p role="alert">
@@ -404,6 +415,26 @@ export function Tasks({
               {field("status")}
               {field("description", true)}
               {field("memo", true)}
+              <details>
+                <summary>
+                  연결된 결정 ·{" "}
+                  {
+                    records.rows.filter((d) => d.task_ids.includes(current.id))
+                      .length
+                  }
+                </summary>
+                {records.rows
+                  .filter((d) => d.task_ids.includes(current.id))
+                  .map((d) => (
+                    <button key={d.id} onClick={() => records.open(d.id)}>
+                      {d.title} · {d.status}
+                      {d.archived_at ? " · 보관" : ""}
+                    </button>
+                  ))}
+                <button onClick={() => records.open(undefined, current.id)}>
+                  연결 결정 작성
+                </button>
+              </details>
               <details>
                 <summary>추가 설정</summary>
                 <div className="extra">

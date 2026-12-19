@@ -8,6 +8,7 @@ type Link = {
   root: string;
   folder: string;
   auto: number;
+  decisions: number;
   success: string | null;
   notice: string;
   error: string;
@@ -39,8 +40,12 @@ function Target({
 }) {
   const [root, setRoot] = useState(link?.root || "");
   const [auto, setAuto] = useState(!!link?.auto);
+  const [decisions, include] = useState(!!link?.decisions);
   const ai = kind === "ai",
-    changed = root !== link?.root || auto !== !!link?.auto;
+    changed =
+      root !== link?.root ||
+      auto !== !!link?.auto ||
+      decisions !== !!link?.decisions;
   const c = link?.conflict;
   return (
     <fieldset disabled={busy}>
@@ -48,8 +53,19 @@ function Target({
       <p>
         {ai
           ? ".planner 폴더에 현재 상태 · 로드맵 · tasks.json 생성"
-          : "프로젝트 UUID 폴더에 같은 파일과 PROJECT.md · 월별 이력 생성"}
+          : "프로젝트 UUID 폴더에 같은 파일과 PROJECT.md · DECISIONS.md · 월별 작업 및 결정 이력 생성"}
       </p>
+      {ai && (
+        <label style={{ width: "auto", margin: 0, padding: "5px" }}>
+          <input
+            style={{ width: 16 }}
+            type="checkbox"
+            checked={decisions}
+            onChange={(e) => include(e.target.checked)}
+          />
+          결정 기록 포함 · 해제해도 기존 파일은 남습니다
+        </label>
+      )}
       <div className="syncRow">
         <input
           aria-label={ai ? "프로젝트 경로" : "기록 경로"}
@@ -69,7 +85,7 @@ function Target({
         <button
           className="primary"
           disabled={!root.trim() || !changed}
-          onClick={() => send({ action: "connect", root, auto })}
+          onClick={() => send({ action: "connect", root, auto, decisions })}
         >
           {link ? "설정 저장" : "연결"}
         </button>
@@ -227,7 +243,12 @@ export function SyncSettings({
         {error && <p role="alert">{error}</p>}
         {["ai", "records"].map((kind) => (
           <Target
-            key={kind + links[kind]?.root + links[kind]?.auto}
+            key={
+              kind +
+              links[kind]?.root +
+              links[kind]?.auto +
+              links[kind]?.decisions
+            }
             kind={kind}
             link={links[kind]}
             busy={busy}

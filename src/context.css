@@ -1,0 +1,200 @@
+.ctx {
+  width: min(960px, 96vw);
+  max-height: 94vh;
+  padding: 22px 26px;
+  background: #15161d;
+  border: 1px solid #393b48;
+  border-radius: 14px;
+  color: #e0e1eb;
+  line-height: 1.55;
+}
+.ctx fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.ctx strong {
+  padding: 0;
+}
+.ctxTabs,
+.ctxRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.ctxTabs {
+  border-bottom: 1px solid #31323d;
+  padding-bottom: 9px;
+  margin-bottom: 16px;
+}
+.ctx button,
+.ctxTrigger {
+  font-size: 13px;
+  padding: 8px 11px;
+}
+.ctx button[aria-pressed="true"] {
+  color: #c8bfff;
+  background: #302b48;
+}
+.ctx button:disabled {
+  opacity: 0.5;
+}
+.ctx label {
+  display: block;
+  background: transparent;
+  border: none;
+  color: #b9bbcb;
+  width: auto;
+  font-size: 13px;
+  padding: 0;
+  margin: 10px 0;
+}
+.ctx input,
+.ctx textarea,
+.ctx select {
+  display: block;
+  width: 100%;
+  background: #101117;
+  color: #e1e2eb;
+  border: 1px solid #343644;
+  border-radius: 7px;
+  padding: 9px;
+  font: inherit;
+  line-height: 1.5;
+  margin-top: 5px;
+}
+.ctx textarea {
+  resize: vertical;
+}
+.ctx input:focus,
+.ctx textarea:focus {
+  outline: 1px solid #9786ff;
+}
+.ctxRow select {
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+}
+.ctx p,
+.ctx time {
+  color: #a9adbe;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+.ctx [role="alert"] {
+  color: #ffae98;
+}
+.ctx [role="status"],
+.ctx em[data-active="true"] {
+  color: #89e2be;
+}
+.ctxSplit,
+.ctxGrid {
+  display: grid;
+  grid-template-columns: minmax(225px, 35%) minmax(0, 1fr);
+  gap: 22px;
+}
+.ctxGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 18px;
+}
+.ctxGrid.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ctxList {
+  border-right: 1px solid #353643;
+  padding-right: 16px;
+}
+.ctxRows,
+.ctxChecks {
+  overflow: auto;
+  max-height: 44vh;
+}
+.ctxRows button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px 9px;
+  border-bottom: 1px solid #262732;
+}
+.ctxRows em {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.ctxEdit > label:first-child {
+  margin-top: 0;
+}
+.ctx details {
+  border-top: 1px solid #333540;
+  margin-top: 8px;
+}
+.ctx summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: #c0b3ff;
+  padding: 10px 0;
+}
+.ctxChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #101117;
+  padding: 9px;
+  border-radius: 8px;
+  max-height: 180px;
+}
+.ctxChecks label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ctxChecks input {
+  flex: none;
+  width: 15px;
+  margin: 0;
+  accent-color: #9582ff;
+}
+.ctx .actions {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.ctx pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ctx .ctxPreview {
+  height: 55vh;
+  font:
+    14px/1.7 Consolas,
+    "Malgun Gothic",
+    monospace;
+  padding: 18px;
+}
+.ctxTrigger {
+  white-space: nowrap;
+}
+.ctxRow time {
+  margin-right: auto;
+}
+@media (max-width: 760px) {
+  .ctxSplit,
+  .ctxGrid {
+    grid-template-columns: 1fr;
+  }
+  .ctxRows {
+    max-height: 145px;
+  }
+  .ctxList {
+    border: none;
+  }
+  .ctx {
+    padding: 14px;
+  }
+}
