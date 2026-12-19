@@ -6,7 +6,9 @@
 
 실행용 ZIP을 모두 풀어 사용하세요. [배포 상태](../README.md#배포-안내)를 먼저 확인하세요.
 
-1. Microsoft Edge WebView2 Runtime이 설치된 Windows x64에서 배포 폴더 전체를 원하는 위치에 둡니다. Python과 Node.js를 별도로 설치할 필요는 없습니다.
+Windows 10·11 x64에서 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)과 [Visual C++ v14 재배포 패키지(x64)](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist/)가 필요합니다. 설치되어 있지 않다면 WebView2의 Evergreen Standalone Installer x64와 [VC_redist.x64.exe](https://aka.ms/vc14/vc_redist.x64.exe)를 각각 실행하고 안내에 따라 설치하세요. Windows 업데이트가 필요한 경우 업데이트 후 다시 실행하세요.
+
+1. 배포 폴더 전체를 원하는 위치에 둡니다. Python과 Node.js를 별도로 설치할 필요는 없습니다.
 2. `_internal` 폴더 옆의 **ProjectPlanner.exe**를 더블클릭합니다. 다시 실행하면 기존 창이 열립니다. 작업 표시줄 아이콘을 우클릭해 고정할 수 있습니다.
 3. 창의 **×**는 트레이로 숨깁니다. 트레이 아이콘을 더블클릭하면 돌아옵니다. 우클릭 메뉴에서 데이터 폴더와 프로그램 정보를 열 수 있습니다.
 4. 완전히 닫으려면 트레이 메뉴의 **종료**를 선택합니다. 저장 실패 시 재시도하거나 종료를 취소합니다. 프로그램 교체나 개발 서버 실행 전에도 먼저 종료하세요.
@@ -97,7 +99,7 @@ SQLite 파일은 `%LOCALAPPDATA%\ProjectPlanner\planner.sqlite3`입니다. Git�
 
 | 증상 | 먼저 확인할 내용 |
 | --- | --- |
-| 창이 열리지 않음 | 트레이 아이콘, WebView2 Runtime 설치 여부와 압축 해제한 폴더의 `_internal`을 확인하세요. |
+| 창이 열리지 않음 | 트레이 아이콘, WebView2와 VC++ x64 설치 여부와 압축 해제한 폴더의 `_internal`을 확인하세요. |
 | 작업이 보이지 않음 | 필터와 완료 숨기기를 초기화하고 접힌 카테고리, 작업 보관함, 휴지통을 확인하세요. |
 | 저장 오류가 반복됨 | 입력을 복사해 보존하고 다른 탭의 수정 여부와 디스크 여유를 확인하세요. |
 | 보호 사본을 열 수 없음 | 생성했던 Windows PC와 계정인지 확인하세요. 다른 PC에서는 일반 ZIP을 사용하세요. |

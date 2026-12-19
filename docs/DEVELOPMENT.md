@@ -50,7 +50,7 @@ $env:PLANNER_PORT = '47822'
 
 ## Windows 배포본 만들기
 
-저장소 루트에서 Node.js 24, npm, uv를 준비하고 PowerShell로 `.\package.ps1`을 실행합니다. 의존성이 이미 준비된 환경에서는 -UseInstalled를 사용할 수 있습니다. 매번 release 아래 독립적인 Candidate 폴더에 빌드합니다. 기존 Current는 먼저 트레이에서 종료하세요. 임시 환경에서 검증한 후 출력된 후보 이름으로 `.\package.ps1 -Promote -Candidate <후보명>`을 실행합니다.
+저장소 루트에서 Node.js 24, npm, uv를 준비하고 PowerShell로 `.\package.ps1`을 실행합니다. 의존성이 이미 준비된 환경에서는 -UseInstalled를 사용할 수 있습니다. 매번 release 아래 독립적인 Candidate 폴더에 빌드합니다. 기존 Current는 승격 전에 트레이에서 종료하세요. 임시 환경에서 검증한 후 출력된 후보 이름으로 `.\package.ps1 -Promote -Candidate <후보명>`을 실행합니다.
 
 바로가기와 작업표시줄은 처음 한 번 `release\Current\ProjectPlanner\ProjectPlanner.exe`에 연결하세요. 이전 Current는 release\Archive 아래에 남습니다. 버전은 상단과 트레이 정보에서 확인합니다. 구버전으로 돌아갈 때는 현재 DB를 그대로 열지 말고 별도 PLANNER_HOME에서 호환되는 백업을 확인하세요.
 
@@ -64,4 +64,6 @@ $env:PLANNER_PORT = '47822'
 - SQLite가 기준입니다. 작업 UUID, 표시 ID, 카테고리와 표시 순서는 독립적입니다. revision을 검사하고 변경과 이력을 한 트랜잭션으로 저장합니다.
 - 파일 출력은 DB 저장 후 처리합니다. 파일별 해시로 외부 변경을 감지하고 임시 파일을 교체합니다. 여러 파일이 한 번에 교체되지는 않습니다.
 - 앱 버전은 `planner.py`의 VERSION을 사용합니다. v1.2.0의 DB는 v7, 프로젝트 이전 JSON은 v2, 백업 ZIP과 기록 Markdown은 각각 v1입니다. 스키마 이전 전 안전 백업이 필요합니다.
-- 배포용 ZIP은 검증한 Current의 ProjectPlanner 폴더 전체를 묶습니다. 개인 설정·DB·테스트 자료를 제외하고 별도 홈에서 압축 해제와 실행을 확인합니다. 배포 전 의존성 라이선스 고지와 코드 서명 상태를 확인하세요.
+- PyInstaller는 프로세스 PATH를 Windows 기본 경로로 제한하고 `windows.spec`에서 Python과 가상환경 밖의 바이너리를 거부합니다. Windows UCRT와 VC++는 제외합니다. pywebview는 세 아키텍처의 WebView2 로더 경로를 모두 조회합니다.
+- `package_release.py`가 버전과 `distribution.json`의 SHA-256 목록을 검사하고 후보 폴더에 ZIP을 생성합니다. 의존성이 바뀌면 원문과 THIRD_PARTY_NOTICES.md를 먼저 검토하세요. 격리 빌드 후 `inventory(후보의 ProjectPlanner 경로)` 첫 반환값과 목록을 비교해 확인한 항목만 갱신합니다. 자동 검사는 라이선스 검토를 대신하지 않습니다.
+- 검증한 후보의 ZIP에는 ProjectPlanner 폴더와 LICENSE, THIRD_PARTY_NOTICES.md, licenses 원문이 함께 들어갑니다. 개인 설정·DB·테스트 자료를 제외하고 별도 홈에서 압축 해제와 실행을 확인합니다. 배포 전 의존성 라이선스 고지와 코드 서명 상태를 확인하세요.

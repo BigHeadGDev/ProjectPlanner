@@ -44,7 +44,7 @@ GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하�
 
 ## 빠른 시작
 
-아래는 실행용 ZIP을 받은 뒤의 절차입니다. Windows x64와 Microsoft Edge WebView2 Runtime이 필요합니다.
+아래는 실행용 ZIP을 받은 뒤의 절차입니다. Windows 10·11 x64에서 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)과 [Visual C++ v14 재배포 패키지(x64)](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist/)가 필요합니다.
 배포본은 Python이나 Node.js를 따로 설치하지 않아도 됩니다.
 
 1. 배포가 시작되면 GitHub Releases에서 `ProjectPlanner-v1.2.0-Windows-x64.zip`을 다운로드합니다.
@@ -125,4 +125,4 @@ Windows 창은 pywebview와 WebView2로 표시하고 PyInstaller로 패키징합
 
 [사용자 가이드](docs/USER_GUIDE.md) · [AI 활용](docs/AI_WORKFLOW.md) · [기록 형식](docs/PROJECT_RECORDS_FORMAT.md) · [개발과 빌드](docs/DEVELOPMENT.md) · [변경 기록](CHANGELOG.md)
 
-현재 저장소에는 프로젝트 라이선스가 지정되어 있지 않습니다.
+Project Planner 코드는 [MIT 라이선스](LICENSE)로 배포합니다. 외부 구성요소와 PP 이미지의 적용 범위는 [제3자 고지](THIRD_PARTY_NOTICES.md)를 참고하세요.
