@@ -1,6 +1,7 @@
 """Consistent offline snapshots and transactional replacement of planner data."""
 
 import io
+import os
 import json
 import sqlite3
 import threading
@@ -42,6 +43,7 @@ def unpack(blob, upgrade):
             sorted(z.namelist()) == ["manifest.json", "planner.sqlite3"],
             "허용되지 않은 ZIP 구성입니다.",
         )
+        require(z.getinfo("planner.sqlite3").file_size <= LIMIT, "복원 DB 한도 256 MiB를 초과했습니다.")
         for f in z.infolist():
             require(
                 f.orig_filename == f.filename
@@ -272,6 +274,8 @@ class Backups:
                                     created=meta["created"],
                                     kind=meta["kind"],
                                     size=path.stat().st_size,
+                                    too_large=(path.stat().st_size > LIMIT+1048576 or
+                                               z.getinfo("planner.sqlite3").file_size > LIMIT),
                                 )
                             )
                     except Exception:
@@ -284,6 +288,9 @@ class Backups:
                 auto=self.settings["auto"],
                 success=self.settings.get("success"),
                 error=self.error,
+                windows=os.name=="nt",
+                db_size=self.file.stat().st_size,
+                limit=LIMIT,
                 files=rows,
             )
 

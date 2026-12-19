@@ -10,7 +10,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, HTTPException, Response
 
-from backups import LIMIT, memory, unpack
+from backups import LIMIT, memory, unpack, pack
+from windows_backup import MAGIC, transform
 from handoff import Options, generate
 from sync_files import atomic, current, digest, safe
 from sync_files import validate as directory
@@ -87,6 +88,16 @@ def routes(service):
                 return
             path, _ = service.create("manual")
             return path.name
+
+    @router.post("/windows-copy")
+    def windows_copy():
+        with guard(), service.lock:
+            raw, _ = pack(service.file, "manual")
+            unpack(raw, service.upgrade)
+            protected = transform(raw)
+            require(len(protected) <= LIMIT + 1048576, "보호 사본 용량 초과")
+            require(transform(protected, decrypt=True) == raw, "보호 사본 검증 실패")
+        return send(protected, "ppwin", "Planner-Windows")
 
     @router.post("/handoff/{pid}")
     def preview(pid: UUID, options: Options):
@@ -175,6 +186,8 @@ def routes(service):
                         ).fetchone()
                     )
             else:
+                if body.startswith(MAGIC):
+                    body = transform(body, decrypt=True)
                 meta, projects, selected = unpack(body, service.upgrade)
                 if approve:
                     return {"safety": service.restore(projects, selected)}

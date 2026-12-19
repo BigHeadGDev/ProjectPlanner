@@ -275,8 +275,9 @@ export function ExportMenu({
     </>
   );
 }
-type Entry = { name: string; created: string; kind: string; size: number };
+type Entry = { name: string; created: string; kind: string; size: number; too_large:boolean };
 type Status = {
+  windows:boolean; db_size:number; limit:number;
   path: string;
   default: string;
   auto: boolean;
@@ -321,6 +322,8 @@ export function Recovery({ leave }: { leave: () => Promise<boolean> }) {
     clone = false,
     approve = "",
   ) {
+    const size=typeof file==="string"?info?.files.find(f=>f.name===file)?.size:file.size
+    if(!isProject && size && size>(info?.limit??256*1024*1024)+1048576)throw Error("복원 ZIP 한도 257 MiB를 초과했습니다.")
     const name = typeof file === "string" ? file : "";
     const result = await (
       await request(
@@ -346,7 +349,7 @@ export function Recovery({ leave }: { leave: () => Promise<boolean> }) {
   function open(json: boolean) {
     const el = input.current!;
     el.value = "";
-    el.accept = json ? ".json" : ".zip";
+    el.accept = json ? ".json" : ".zip,.ppwin";
     el.click();
   }
   return (
@@ -455,6 +458,8 @@ export function Recovery({ leave }: { leave: () => Promise<boolean> }) {
             info && (
               <>
                 <h3>자동 백업</h3>
+                <p>DB {(info.db_size/1048576).toFixed(2)} MiB / 256 MiB · 백업 {info.files.length}개 · 합계 {(info.files.reduce((n,f)=>n+f.size,0)/1048576).toFixed(2)} MiB</p>
+                {info.db_size>info.limit*.9&&<p role="alert">DB 복원 한도 256 MiB에 근접했거나 초과했습니다.</p>}
                 <div className="dataRow">
                   <label>
                     <input
@@ -518,20 +523,36 @@ export function Recovery({ leave }: { leave: () => Promise<boolean> }) {
                     <FolderOpen />
                     폴더 열기
                   </button>
-                  <button onClick={() => open(false)}>ZIP 열기</button>
+                  <button onClick={() => open(false)}>백업 열기</button>
                   <button onClick={() => open(true)}>프로젝트 JSON 열기</button>
                 </div>
+                {info.windows && <details>
+                  <summary>Windows 계정으로 암호화한 별도 사본</summary>
+                  <p>원래 PC와 Windows 계정에서 복원하는 .ppwin 파일입니다. 계정이나 PC를 잃으면 열지 못할 수 있습니다. 이전용 ZIP을 따로 보관하세요. 자동 백업과 기존 ZIP에는 적용되지 않습니다.</p>
+                  <button onClick={()=>run(async()=>{
+                    const response=await request("/windows-copy",{})
+                    if(response.status===204)return
+                    if(response.status===200){
+                      const a=document.createElement("a")
+                      a.href=URL.createObjectURL(await response.blob())
+                      a.download="Planner-Windows.ppwin"
+                      a.click()
+                      setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+                    }
+                    say("보호 사본 저장 요청 완료")
+                  })}>보호 사본 저장</button>
+                </details>}
                 <h3>백업 목록 · {info.files.length}개</h3>
                 <div className="fileList">
                   {info.files.map((f) => (
                     <button
                       key={f.name}
-                      title={f.name}
+                      disabled={f.too_large} title={f.name}
                       onClick={() => run(() => inspect(f.name))}
                     >
                       <em>{labels[f.kind] ?? "백업"}</em>
                       {time(f.created)}
-                      <time>{Math.ceil(f.size / 1024)} KB</time>복원 미리보기
+                      <time>{Math.ceil(f.size / 1024)} KB</time>{f.too_large?"복원 한도 초과":"복원 미리보기"}
                     </button>
                   ))}
                 </div>
