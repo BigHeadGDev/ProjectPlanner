@@ -198,7 +198,7 @@ def create(data: Name):
 def rename(key: UUID, data: Name):
     with database() as db:
         if not db.execute(
-            """"UPDATE projects SET name=?, updated_at=? WHERE id=? AND NOT EXISTS
+            """UPDATE projects SET name=?, updated_at=? WHERE id=? AND NOT EXISTS
             (SELECT 1 FROM project_state WHERE project_id=projects.id AND deleted_at IS NOT NULL)""",
             (data.name, now(), str(key)),
         ).rowcount:

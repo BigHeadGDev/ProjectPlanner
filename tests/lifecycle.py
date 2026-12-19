@@ -77,7 +77,19 @@ def verify(base):
     with p.database() as db:
         original = dump(db, pid)
         other = dump(db, others[0])
+    p.rename(key, p.Name(name="지도 작업실"))
+    with p.database() as db:
+        renamed = dump(db, pid)
+        assert renamed["task_events"] == original["task_events"]
+        assert renamed["projects"][0]["name"] == "지도 작업실"
+        original = renamed
     stamp = p.trash(key)
+    try:
+        p.rename(key, p.Name(name="금지"))
+    except HTTPException:
+        pass
+    else:
+        raise AssertionError("trashed project renamed")
     p.migrate()
     assert not p.projects()["selected"]
     with p.database() as db:
@@ -91,6 +103,9 @@ def verify(base):
         assert tuple(db.execute("SELECT auto,requested FROM links").fetchone()) == (0, 0)
     p.sync.cycle(True)
     p.recover(key, stamp)
+    with p.database() as db:
+        assert dump(db, pid) == original
+        assert db.execute("SELECT auto FROM links").fetchone()[0] == 0
     p.sync.cycle(True)
     assert files() == external
     p.change(key, "archive")
@@ -100,6 +115,12 @@ def verify(base):
     assert next(x for x in p.projects()["items"] if x["id"] == pid)["archived_at"]
     targets = {pid: p.trash(key), others[1]: p.trash(UUID(others[1]))}
     before = p.projects()
+    try:
+        p.backups.purge({pid: stamp})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("stale deletion accepted")
     with patch.object(p.backups, "create", side_effect=OSError):
         try:
             p.backups.purge(targets)
