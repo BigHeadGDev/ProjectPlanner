@@ -1,22 +1,61 @@
-param([string]$OutputDir = "$PSScriptRoot\release")
+param([switch]$UseInstalled, [switch]$Promote, [string]$Candidate)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
+$release = Join-Path $PSScriptRoot "release"
+$current = Join-Path $release "Current"
+$version = (Select-String -Path planner.py -Pattern '^VERSION = "([0-9]+\.[0-9]+\.[0-9]+)"$').Matches.Groups[1].Value
+if (!$version) { throw "Missing version" }
 function Invoke-BuildStep {
     param($Program, [string[]]$Arguments)
     & $Program @Arguments
     if ($LASTEXITCODE) { throw "Build failed: $Program" }
 }
-$python = ".desktop\Scripts\python.exe"
-Invoke-BuildStep uv @("venv","--allow-existing","--python","3.12.16",".desktop")
-Invoke-BuildStep uv @("pip","sync","--python",$python,"requirements-desktop.txt")
-if (Get-Command npm.cmd -ErrorAction Ignore) {
-    Invoke-BuildStep npm.cmd @("ci")
-} elseif (!(Test-Path node_modules/vite)) {
-    throw "Install Node.js and npm first."
+if (!$Candidate) {
+    $Candidate = "Candidate-$version-$([guid]::NewGuid().ToString('N'))"
+} elseif (!$Promote) { throw "Use -Promote for an existing tested candidate." }
+if ($Candidate -notmatch ('^Candidate-' + [regex]::Escape($version) + '-[a-f0-9]{32}$')) { throw "Invalid candidate" }
+$output = Join-Path $release $Candidate
+$exe = Join-Path $output "ProjectPlanner\ProjectPlanner.exe"
+if (!(Test-Path -LiteralPath $output)) {
+    if ($Promote) { throw "Build and check candidate before promotion" }
+    $python = ".desktop\Scripts\python.exe"
+    if (!$UseInstalled) {
+        Invoke-BuildStep uv @("venv","--allow-existing","--python","3.12.16",".desktop")
+        Invoke-BuildStep uv @("pip","sync","--python",$python,"requirements-desktop.txt")
+        if (Get-Command npm.cmd -ErrorAction Ignore) { Invoke-BuildStep npm.cmd @("ci") }
+    }
+    Invoke-BuildStep node @("node_modules/typescript/bin/tsc","--noEmit")
+    Invoke-BuildStep node @("node_modules/vite/bin/vite.js","build")
+    Invoke-BuildStep $python @("-m","PyInstaller","--noconfirm","--windowed","--onedir",
+        "--name","ProjectPlanner","--icon","assets/Planner-Mixed.ico",
+        "--add-data","assets:assets","--add-data","dist:dist",
+        "--distpath",$output,"--specpath",".","--log-level","WARN","desktop.py")
+    if (!(Test-Path -LiteralPath $exe)) { throw "Missing executable" }
+    Set-Content -LiteralPath (Join-Path $output "VERSION") -Value $version
+    Write-Output "Check $exe then run .\package.ps1 -Promote -Candidate $Candidate"
+    return
 }
-Invoke-BuildStep node @("node_modules/typescript/bin/tsc","--noEmit")
-Invoke-BuildStep node @("node_modules/vite/bin/vite.js","build")
-Invoke-BuildStep $python @("-m","PyInstaller","--noconfirm","--windowed","--onedir",
-    "--name","ProjectPlanner","--icon","assets/Planner-Mixed.ico",
-    "--add-data","assets:assets","--add-data","dist:dist",
-    "--distpath",$OutputDir,"--specpath",".","--log-level","WARN","desktop.py")
+if (!$Promote -or !(Test-Path -LiteralPath $exe) -or (Get-Content -LiteralPath (Join-Path $output "VERSION")) -ne $version) { throw "Invalid build" }
+foreach ($dir in @($release,$output,$current,(Join-Path $release "Archive"))) {
+    if ((Test-Path -LiteralPath $dir) -and ((Get-Item -LiteralPath $dir).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Unexpected release link" }
+}
+$running = Get-Process -Name ProjectPlanner -ErrorAction SilentlyContinue
+foreach ($app in $running) {
+    if (!$app.Path -or $app.Path -eq $exe -or $app.Path -eq (Join-Path $current "ProjectPlanner\ProjectPlanner.exe")) { throw "Close the running release before switching" }
+}
+$archive = $null
+if (Test-Path -LiteralPath $current) {
+    $old = Get-Content -LiteralPath (Join-Path $current "VERSION")
+    if ($old -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid previous version" }
+    $archive = Join-Path $release "Archive\$old"
+    if (Test-Path -LiteralPath $archive) { $archive += "-$([guid]::NewGuid().ToString('N'))" }
+    [void][IO.Directory]::CreateDirectory((Join-Path $release "Archive"))
+    [IO.Directory]::Move($current,$archive)
+}
+try {
+    [IO.Directory]::Move($output,$current)
+} catch {
+    if ($archive -and !(Test-Path -LiteralPath $current)) { [IO.Directory]::Move($archive,$current) }
+    throw
+}
+Write-Output "Current $version at $current\ProjectPlanner\ProjectPlanner.exe"

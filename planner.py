@@ -25,6 +25,7 @@ from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
 from tasks import migrate_tasks, task_router
 
+VERSION = "1.2.0"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
 URL = f"http://{HOST}:{PORT}"
@@ -138,7 +139,7 @@ async def local_only(request: Request, call_next):
 
 @app.get("/health")
 def health():
-    return {"planner": INSTANCE, "pid": os.getpid(), "desktop": desktop}
+    return {"planner": INSTANCE, "pid": os.getpid(), "desktop": desktop, "version": VERSION}
 
 
 @app.get("/api/projects")

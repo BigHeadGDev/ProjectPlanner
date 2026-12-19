@@ -149,6 +149,9 @@ def run_window(p, event):
                 return
             args.Cancel = True
             save()
+            if os.getenv("PLANNER_EXIT_ON_CLOSE") == "1":
+                exit_app()
+                return
             form.Hide()
             if not notified:
                 notified = True
@@ -212,7 +215,7 @@ def run_window(p, event):
         def about(*_):
             MessageBox.Show(
                 form,
-                "Project Planner · Windows\n로컬 프로젝트 관리 · WebView2\n창을 닫으면 트레이로 이동합니다.\n종료는 트레이 메뉴에서 선택하세요.",
+                f"Project Planner {p.VERSION} · Windows\n로컬 프로젝트 관리 · WebView2\n창을 닫으면 트레이로 이동합니다.\n종료는 트레이 메뉴에서 선택하세요.",
                 TITLE,
             )
 
