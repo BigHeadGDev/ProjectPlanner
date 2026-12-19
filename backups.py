@@ -15,8 +15,8 @@ from sync_files import validate as directory
 from transfer import TABLES, dump, insert, require, validate
 
 LIMIT = 256 * 1024 * 1024
-VERSION = 5
-APP = "ProjectPlanner/6"
+VERSION = 6
+APP = "ProjectPlanner/7"
 
 
 def memory():
@@ -198,7 +198,7 @@ class Backups:
                     for row in db.execute(f"SELECT * FROM {table} ORDER BY rowid"):
                         h.update(json.dumps(row, ensure_ascii=False).encode())
                 for row in db.execute(
-                    "SELECT project,kind,root,auto FROM links ORDER BY project,kind"
+                    "SELECT project,kind,root,auto,decisions FROM links ORDER BY project,kind"
                 ):
                     h.update(json.dumps(row).encode())
                 fingerprint = h.hexdigest()

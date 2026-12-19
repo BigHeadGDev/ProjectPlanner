@@ -7,9 +7,17 @@ from datetime import datetime
 from hashlib import sha256
 from uuid import UUID, uuid4
 
+import decisions
 from tasks import Fields
 
-TABLES = ("projects", "categories", "tasks", "task_events", "imports", "import_items")
+TABLES = (
+    "projects",
+    "categories",
+    "tasks",
+    "task_events",
+    "imports",
+    "import_items",
+) + decisions.TABLES
 FORMAT = "project-planner.project"
 
 
@@ -19,7 +27,7 @@ def require(ok, message="파일 형식 또는 참조 관계가 올바르지 않�
 
 
 def dump(db, pid):
-    data = {"format": FORMAT, "version": 1}
+    data = {"format": FORMAT, "version": 2}
     for table in TABLES:
         col = "id" if table == "projects" else "project_id"
         data[table] = [
@@ -36,9 +44,14 @@ def validate(db, data):
     require(
         data["format"] == FORMAT
         and type(data["version"]) is int
-        and data["version"] == 1,
+        and data["version"] in (1, 2),
         "지원하지 않는 프로젝트 이전 형식입니다.",
     )
+    if data["version"] == 1:
+        for table in decisions.TABLES:
+            require(table not in data)
+            data[table] = []
+        data["version"] = 2
     require(len(data["projects"]) == 1)
     pid = data["projects"][0]["id"]
     ids = set()
@@ -105,11 +118,17 @@ def validate(db, data):
     for table in ("tasks", "categories"):
         codes = Counter(r["code"] for r in data[table])
         require(all(n == 1 for n in codes.values()), "표시 ID 또는 카테고리 코드 중복")
+    decisions.validate_context(data, tasks)
     return pid
 
 
 def clone(data):
-    keys = {row["id"]: str(uuid4()) for table in TABLES[:-1] for row in data[table]}
+    keys = {
+        row["id"]: str(uuid4())
+        for table in TABLES
+        for row in data[table]
+        if "id" in row
+    }
     for table in TABLES:
         for row in data[table]:
             for k in (
@@ -119,9 +138,13 @@ def clone(data):
                 "task_id",
                 "parent_id",
                 "batch",
+                "decision_id",
+                "successor",
             ):
                 if row.get(k):
                     row[k] = keys[row[k]]
+            if table == "decision_events":
+                decisions.remap_snapshot(row, keys)
             for field in ("mapping", "mapped", "changes"):
                 if field not in row:
                     continue
@@ -149,6 +172,7 @@ def insert(db, data, copy=False):
         not db.execute("SELECT 1 FROM projects WHERE id=?", (pid,)).fetchone(),
         "이미 있는 프로젝트 UUID입니다. 복사본을 선택하세요.",
     )
+    if not db.in_transaction:db.execute("BEGIN")
     db.execute("PRAGMA defer_foreign_keys=ON")
     for table in TABLES:
         cols = [r[1] for r in db.execute(f"PRAGMA table_info({table})")]

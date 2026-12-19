@@ -17,9 +17,10 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
+import decisions
 from backups import Backups
-from data_api import routes
 from categories import migrate_categories
+from data_api import routes
 from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
 from tasks import migrate_tasks, task_router
@@ -65,7 +66,7 @@ def migrate():
         upgrade(db)
 
 
-def upgrade(db, target=5):
+def upgrade(db, target=6):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == 0:
         db.execute("""CREATE TABLE projects(
@@ -96,7 +97,12 @@ def upgrade(db, target=5):
         return
     if version == 4:
         migrate_sync(db)
-    elif version != 5:
+        version = 5
+    if target == 5:
+        return
+    if version == 5:
+        decisions.migrate(db)
+    elif version != 6:
         raise RuntimeError("지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요.")
 
 
@@ -145,6 +151,7 @@ def now():
 sync = Sync(ROOT, database, now)
 backups = Backups(ROOT, database, sync, upgrade)
 app.include_router(routes(backups))
+app.include_router(decisions.router(database, now))
 app.include_router(sync.router)
 app.include_router(task_router(database, now))
 app.include_router(import_router(database, now))
