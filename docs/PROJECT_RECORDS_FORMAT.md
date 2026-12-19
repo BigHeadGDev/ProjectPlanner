@@ -2,6 +2,8 @@
 
 기존 활성 프로젝트를 열고 **결정·인계 → 기록 Markdown**에서 파일을 선택하거나 붙여 넣는다. 로드맵의 가져오기와 별개다. [AI 입력 틀](records-template.md)과 [가상 지도 예시](records-example.md)를 참고한다.
 
+[Project Aurora 로드맵](../examples/project-aurora.md)을 가져온 프로젝트에서는 [연결 작업이 포함된 기록 예제](../examples/records-example.md)를 사용한다.
+
 ## 작성 규칙
 
 UTF-8로 다음 다섯 줄을 정확히 작성한다. BOM과 CRLF 파일도 읽는다.
