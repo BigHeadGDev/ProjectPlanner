@@ -108,7 +108,7 @@ def record(db, task, event, action, changes, recorded, actor="로컬 사용자")
 
 def check_project(db, project):
     if not db.execute(
-        "SELECT 1 FROM projects WHERE id=? AND archived_at IS NULL", (project,)
+        "SELECT 1 FROM projects LEFT JOIN project_state ON id=project_id WHERE id=? AND archived_at IS NULL AND deleted_at IS NULL", (project,)
     ).fetchone():
         raise HTTPException(404, "활성 프로젝트를 찾을 수 없습니다.")
 

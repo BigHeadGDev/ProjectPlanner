@@ -15,7 +15,7 @@ from sync_files import validate as directory
 from transfer import TABLES, dump, insert, require, validate
 
 LIMIT = 256 * 1024 * 1024
-VERSION = 6
+VERSION = 7
 APP = "ProjectPlanner/7"
 
 
@@ -86,7 +86,10 @@ def unpack(blob, upgrade):
             for row in db.execute("SELECT id FROM projects ORDER BY rowid")
         ]
         for data in projects:
-            validate(db, data)
+            pid = validate(db, data)
+            state = db.execute("SELECT * FROM project_state WHERE project_id=?", (pid,)).fetchone()
+            if state:
+                data["state"] = dict(state)
         selected = db.execute(
             "SELECT project_id FROM selection WHERE slot=1"
         ).fetchone()[0]
@@ -194,7 +197,7 @@ class Backups:
                 from hashlib import sha256
 
                 h = sha256()
-                for table in TABLES + ("selection",):
+                for table in TABLES + ("selection", "project_state"):
                     for row in db.execute(f"SELECT * FROM {table} ORDER BY rowid"):
                         h.update(json.dumps(row, ensure_ascii=False).encode())
                 for row in db.execute(
@@ -284,16 +287,37 @@ class Backups:
                 files=rows,
             )
 
+    def purge(self, targets):
+        # Same lock order as restore. Reject stale confirmations, including
+        # a project restored and trashed again while the dialog was open.
+        with self.lock, self.sync.exclusive(), self.database() as db:
+            for pid, stamp in targets.items():
+                require(db.execute(
+                    "SELECT 1 FROM project_state WHERE project_id=? AND deleted_at=?",
+                    (pid, stamp),
+                ).fetchone())
+            self.create("safety")
+            db.execute("PRAGMA defer_foreign_keys=ON")
+            for pid in targets:
+                for table in ("links", "outputs"):
+                    db.execute(f"DELETE FROM {table} WHERE project=?", (pid,))
+                for table in ("project_state", *reversed(TABLES)):
+                    key = "id" if table == "projects" else "project_id"
+                    db.execute(f"DELETE FROM {table} WHERE {key}=?", (pid,))
+            check(db)
+
     def restore(self, projects, selected):
         # Lock order matches the sync worker. BEGIN IMMEDIATE excludes every
         # other writer while a second read connection backs up committed data.
         with self.lock, self.sync.exclusive(), self.database() as db:
             safety, _ = self.create("safety")
             db.execute("PRAGMA defer_foreign_keys=ON")
-            for table in ("links", "outputs", "selection", *reversed(TABLES)):
+            for table in ("links", "outputs", "project_state", "selection", *reversed(TABLES)):
                 db.execute(f"DELETE FROM {table}")
             for data in projects:
                 insert(db, data)
+                if state := data.get("state"):
+                    db.execute("INSERT INTO project_state VALUES(:project_id,:opened,:deleted_at)", state)
             db.execute("INSERT INTO selection VALUES(1,?)", (selected,))
             check(db)
         return safety.name

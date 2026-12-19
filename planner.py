@@ -66,7 +66,7 @@ def migrate():
         upgrade(db)
 
 
-def upgrade(db, target=6):
+def upgrade(db, target=7):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == 0:
         db.execute("""CREATE TABLE projects(
@@ -102,7 +102,23 @@ def upgrade(db, target=6):
         return
     if version == 5:
         decisions.migrate(db)
-    elif version != 6:
+        version = 6
+    if target == 6:
+        return
+    if version == 6:
+        db.execute("""CREATE TABLE project_state(
+            project_id TEXT PRIMARY KEY REFERENCES projects(id),
+            opened INTEGER, deleted_at TEXT)""")
+        db.execute("""INSERT INTO project_state(project_id,opened)
+            SELECT project_id,1 FROM selection WHERE project_id IS NOT NULL""")
+        db.execute("""CREATE TRIGGER remember_open AFTER UPDATE OF project_id ON selection
+            WHEN NEW.project_id IS NOT NULL BEGIN
+            INSERT INTO project_state(project_id,opened)
+            VALUES(NEW.project_id,(SELECT COALESCE(MAX(opened),0)+1 FROM project_state))
+            ON CONFLICT(project_id) DO UPDATE SET opened=excluded.opened;
+            END""")
+        db.execute("PRAGMA user_version=7")
+    elif version != 7:
         raise RuntimeError("지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요.")
 
 
@@ -131,7 +147,18 @@ def projects():
         return {
             "items": [
                 dict(row)
-                for row in db.execute("SELECT * FROM projects ORDER BY updated_at DESC")
+                for row in db.execute("""SELECT p.*,s.opened,s.deleted_at,
+                    CASE WHEN s.deleted_at IS NOT NULL THEN
+                        (SELECT count(*) FROM tasks WHERE project_id=p.id) END AS tasks,
+                    CASE WHEN s.deleted_at IS NOT NULL THEN
+                        (SELECT count(*) FROM task_events WHERE project_id=p.id) +
+                        (SELECT count(*) FROM decision_events WHERE project_id=p.id) END AS events,
+                    CASE WHEN s.deleted_at IS NOT NULL THEN
+                        (SELECT count(*) FROM decisions WHERE project_id=p.id) END AS decisions,
+                    CASE WHEN s.deleted_at IS NOT NULL THEN
+                        (SELECT count(*) FROM imports WHERE project_id=p.id) END AS imports
+                    FROM projects p LEFT JOIN project_state s ON p.id=s.project_id
+                    ORDER BY updated_at DESC""")
             ],
             "selected": db.execute("SELECT project_id FROM selection").fetchone()[0],
         }
@@ -171,10 +198,49 @@ def create(data: Name):
 def rename(key: UUID, data: Name):
     with database() as db:
         if not db.execute(
-            "UPDATE projects SET name=?, updated_at=? WHERE id=?",
+            """"UPDATE projects SET name=?, updated_at=? WHERE id=? AND NOT EXISTS
+            (SELECT 1 FROM project_state WHERE project_id=projects.id AND deleted_at IS NOT NULL)""",
             (data.name, now(), str(key)),
         ).rowcount:
             raise HTTPException(404)
+
+
+class Purge(BaseModel):
+    confirmed: bool
+    targets: dict[UUID, str]
+
+
+@app.post("/api/trash/purge")
+def purge(data: Purge):
+    if not data.confirmed or not data.targets:
+        raise HTTPException(400)
+    try:
+        backups.purge({str(k): v for k, v in data.targets.items()})
+    except (OSError, ValueError, sqlite3.Error, RuntimeError) as exc:
+        raise HTTPException(409, "대상 변경 또는 안전 백업·삭제 실패. 삭제하지 않았습니다.") from exc
+
+
+@app.post("/api/projects/{key}/trash")
+def trash(key: UUID):
+    target, stamp = str(key), now()
+    with sync.exclusive(), database() as db:
+        if not db.execute("SELECT 1 FROM projects WHERE id=?", (target,)).fetchone():
+            raise HTTPException(404)
+        if not db.execute("""INSERT INTO project_state(project_id,deleted_at) VALUES(?,?)
+            ON CONFLICT(project_id) DO UPDATE SET deleted_at=excluded.deleted_at
+            WHERE deleted_at IS NULL""", (target, stamp)).rowcount:
+            raise HTTPException(409)
+        db.execute("UPDATE selection SET project_id=NULL WHERE project_id=?", (target,))
+        db.execute("UPDATE links SET auto=0,requested=0 WHERE project=?", (target,))
+    return stamp
+
+
+@app.post("/api/projects/{key}/recover")
+def recover(key: UUID, deleted_at: str):
+    with sync.exclusive(), database() as db:
+        if not db.execute("""UPDATE project_state SET deleted_at=NULL
+            WHERE project_id=? AND deleted_at=?""", (str(key), deleted_at)).rowcount:
+            raise HTTPException(409)
 
 
 @app.post("/api/projects/{key}/{action}")
@@ -182,7 +248,7 @@ def change(key: UUID, action: str):
     target = str(key)
     with database() as db:
         row = db.execute(
-            "SELECT archived_at FROM projects WHERE id=?", (target,)
+            "SELECT archived_at FROM projects LEFT JOIN project_state ON id=project_id WHERE id=? AND deleted_at IS NULL", (target,)
         ).fetchone()
         if not row:
             raise HTTPException(404)

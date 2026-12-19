@@ -184,6 +184,9 @@ class Sync:
         pid = str(project)
         try:
             with self.exclusive():
+                with self.database() as db:
+                    if db.execute("SELECT 1 FROM project_state WHERE project_id=? AND deleted_at IS NOT NULL", (pid,)).fetchone():
+                        raise ValueError("휴지통에 있는 프로젝트입니다.")
                 if data.action == "connect":
                     root = validate(data.root.strip())
                     folder = safe(root / (".planner" if kind == "ai" else pid))
@@ -378,7 +381,9 @@ class Sync:
             with closing(sqlite3.connect(self.root / "planner.sqlite3")) as db:
                 db.row_factory = sqlite3.Row
                 links = db.execute(
-                    """SELECT * FROM links WHERE (requested OR (auto AND (version!=synced OR ?))) AND (error='' OR ?)""",
+                    """SELECT * FROM links WHERE NOT EXISTS (
+                        SELECT 1 FROM project_state WHERE project_id=links.project AND deleted_at IS NOT NULL
+                    ) AND (requested OR (auto AND (version!=synced OR ?))) AND (error='' OR ?)""",
                     (first, first),
                 ).fetchall()
             for link in links:
