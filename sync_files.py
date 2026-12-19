@@ -141,6 +141,7 @@ class Command(BaseModel):
     action: Literal["connect", "disconnect", "run", "open", "keep", "replace"]
     root: str = ""
     auto: bool = False
+    decisions: bool = False
     token: str = ""
 
 
@@ -205,8 +206,16 @@ class Sync:
                         ):
                             raise ValueError("다른 프로젝트에 연결된 폴더입니다.")
                         db.execute(
-                            """INSERT OR REPLACE INTO links(project,kind,root,folder,auto,notice) VALUES(?,?,?,?,?,?)""",
-                            (pid, kind, str(root), name, data.auto, notice),
+                            """INSERT OR REPLACE INTO links(project,kind,root,folder,auto,notice,decisions) VALUES(?,?,?,?,?,?,?)""",
+                            (
+                                pid,
+                                kind,
+                                str(root),
+                                name,
+                                data.auto,
+                                notice,
+                                data.decisions,
+                            ),
                         )
                     return
                 with self.database() as db:
@@ -263,7 +272,9 @@ class Sync:
                     "SELECT manifest FROM outputs WHERE folder=?", (link["folder"],)
                 ).fetchone()[0]
             )
-            files = reports(db, link["project"], link["kind"] == "records")
+            files = reports(
+                db, link["project"], link["kind"] == "records", bool(link["decisions"])
+            )
             return manifest, files
 
     def journal(self, key, manifest):

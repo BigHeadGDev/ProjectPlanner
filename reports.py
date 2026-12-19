@@ -4,6 +4,9 @@ import json
 from collections import defaultdict
 from datetime import datetime, timezone
 
+from decisions import context
+from handoff import decision_report, mask, valid
+
 
 def encode(value, pretty=False):
     return (
@@ -25,7 +28,16 @@ def brief(value):
     return " ".join(value.split())[:100]
 
 
-def reports(db, pid, records):
+def reports(db, pid, records, include=False):
+    state_data = context(db, pid) if records or include else None
+    decision_events = (
+        db.execute(
+            "SELECT * FROM decision_events WHERE project_id=? ORDER BY recorded_at,decision_id,sequence",
+            (pid,),
+        ).fetchall()
+        if records
+        else []
+    )
     project = dict(db.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone())
     groups = [
         dict(r)
@@ -131,6 +143,12 @@ def reports(db, pid, records):
             ]:
                 if t[k]:
                     road.append(f"**{label}**\n\n" + t[k])
+    if state_data:
+        adopted = [mask(brief(d["title"])) for d in state_data["rows"] if valid(d)]
+        if adopted:
+            state.append(
+                "## 유효한 결정\n\n" + "\n".join("- " + s for s in adopted[:3])
+            )
     files = {
         "CURRENT_STATE.md": "\n\n".join(state) + "\n",
         "ROADMAP.md": "\n\n".join(road) + "\n",
@@ -144,7 +162,21 @@ def reports(db, pid, records):
             True,
         ),
     }
+    if state_data:
+        files["DECISIONS.md"] = decision_report(state_data["rows"], codes)
     if records:
+        audit = defaultdict(list)
+        for e in decision_events:
+            month = (
+                datetime.fromisoformat(e["recorded_at"])
+                .astimezone(timezone.utc)
+                .strftime("%Y-%m")
+            )
+            audit[month].append(
+                encode(dict(e, snapshot=json.loads(e["snapshot"]), schema_version=1))
+            )
+        for month, entries in audit.items():
+            files[f"decision-history/{month}.jsonl"] = "".join(entries)
         files["PROJECT.md"] = (
             f"{title}\n\n프로젝트 UUID: {pid}\n\n월별 이력은 기록 시각(UTC) 기준입니다. 자동 생성 파일은 읽기 전용으로 사용하세요.\n"
         )

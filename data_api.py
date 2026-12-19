@@ -11,6 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, HTTPException, Response
 
 from backups import LIMIT, memory, unpack
+from handoff import Options, generate
 from sync_files import atomic, current, digest, safe
 from sync_files import validate as directory
 from transfer import dump, insert, markdown, require
@@ -87,9 +88,18 @@ def routes(service):
             path, _ = service.create("manual")
             return path.name
 
+    @router.post("/handoff/{pid}")
+    def preview(pid: UUID, options: Options):
+        with guard(), service.database() as db:
+            return generate(db, str(pid), options)
+
     @router.post("/export/{pid}")
     def export(pid: UUID, body: dict):
         with guard():
+            if "handoff" in body:
+                text = preview(pid, Options(**body["handoff"]))
+                require(text == body["text"], "내용이 변경되었습니다. 다시 미리보세요.")
+                return send(text.encode(), "md", "HANDOFF")
             with service.database() as db:
                 data = dump(db, str(pid))
             ext = "json" if body.get("json") else "md"
@@ -98,27 +108,30 @@ def routes(service):
                 if ext == "json"
                 else markdown(data, body)
             ).encode()
-            if getattr(service, "window", None):
-                import webview
+            return send(payload, ext, "Planner")
 
-                chosen = native_dialog(
-                    service.window,
-                    webview.FileDialog.SAVE,
-                    save_filename="Planner." + ext,
-                    file_types=(f"Planner (*.{ext})",),
-                )
-                if not chosen:
-                    return Response(status_code=204)
-                path = safe(Path(chosen[0]))
-                directory(str(path.parent))
-                require(path.suffix.lower() == "." + ext, "파일 확장자를 확인하세요.")
-                require(
-                    not path.is_relative_to(service.root),
-                    "사용자 데이터 폴더 밖에 저장하세요.",
-                )
-                atomic(path, payload, current(path))
-                return Response(status_code=201)
-            return Response(payload, media_type="application/octet-stream")
+    def send(payload, ext, filename):
+        if getattr(service, "window", None):
+            import webview
+
+            chosen = native_dialog(
+                service.window,
+                webview.FileDialog.SAVE,
+                save_filename=filename + "." + ext,
+                file_types=(f"Planner (*.{ext})",),
+            )
+            if not chosen:
+                return Response(status_code=204)
+            path = safe(Path(chosen[0]))
+            directory(str(path.parent))
+            require(path.suffix.lower() == "." + ext, "파일 확장자를 확인하세요.")
+            require(
+                not path.is_relative_to(service.root),
+                "사용자 데이터 폴더 밖에 저장하세요.",
+            )
+            atomic(path, payload, current(path))
+            return Response(status_code=201)
+        return Response(payload, media_type="application/octet-stream")
 
     @router.post("/load")
     def load(
