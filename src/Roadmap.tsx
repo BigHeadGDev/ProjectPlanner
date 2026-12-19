@@ -170,6 +170,7 @@ export function Roadmap({
   const [q, search] = useState("");
   const [filters, showFilters] = useState(false);
   const [filter, setFilter] = useState<Record<string, string>>({});
+  const [doneStyle,displayDone]=useState(()=>localStorage.getItem("doneStyle")||"strike")
   const [order, sort] = useState<Sort>("position");
   const [multi, mode] = useState(false);
   const [picked, pick] = useState<string[]>([]);
@@ -494,6 +495,9 @@ export function Roadmap({
             >
               <span>{hide && <Check size={13} />}</span>완료 숨기기
             </button>
+            <select aria-label="완료 작업 표시" value={doneStyle} onChange={e=>{displayDone(e.target.value);localStorage.setItem("doneStyle",e.target.value)}}>
+              <option value="strike">취소선 및 흐리게</option><option value="dim">흐리게만</option><option value="plain">일반 텍스트</option>
+            </select>
             <button onClick={() => setFold(all ? [] : groups.map((g) => g.id))}>
               {all ? <ChevronsUpDown /> : <ChevronsDownUp />}
               {all ? "전체 펼치기" : "전체 접기"}
@@ -673,7 +677,7 @@ export function Roadmap({
               {list.map((t, j) => (
                 <div
                   key={t.id}
-                  className="taskrow"
+                  className="taskrow" data-done={doneStyle}
                   onContextMenu={(e) =>
                     menu.show(e, caption(t), taskActions(t))
                   }

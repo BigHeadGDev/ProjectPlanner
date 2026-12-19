@@ -185,7 +185,7 @@
 .tasklink i {
   flex: none;
 }
-.taskrow[data-state="완료"] .tasklink span:nth-child(2) {
+.taskrow[data-state="완료"]:not([data-done="plain"]) .tasklink span:nth-child(2) {
   color: var(--muted);
   text-decoration: line-through;
 }
@@ -546,3 +546,14 @@ header span,
 .panel .actions button {
   white-space: nowrap;
 }
+
+.taskrow[data-done="dim"][data-state="완료"] .tasklink span:nth-child(2) {text-decoration:none}
+@container (max-width: 770px) {
+ .tasks .tools {gap:4px;display:flex;flex-wrap:wrap}
+ .tools button,.workspace .tasks nav button {font-size:12px;margin:0;padding:6px}
+ .tasks .bar {flex-wrap:wrap}
+ .tasks .tools input {min-width:110px;flex:1 1 140px}
+ .tasks nav {gap:4px}
+}
+main header {overflow-x:auto;white-space:nowrap}
+main header button {flex:none}

@@ -465,6 +465,7 @@ function App() {
               leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
             />
           )}
+          <span title="프로그램 버전">v1.2.0</span>
           <Recovery
             leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
           />
@@ -490,7 +491,7 @@ function App() {
               <div className="bar">
                 <h1>
                   {archived ? "프로젝트 관리" : "프로젝트"}{" "}
-                  <em>{matches.length}</em>
+                  {!archived && <em>{matches.length}</em>}
                 </h1>
                 {!archived
                   ? createButtons
@@ -517,7 +518,7 @@ function App() {
                         search("");
                       }}
                     >
-                      {label}
+                      {label} · {data.items.filter(p=>i?p.deleted_at:!p.deleted_at&&p.archived_at).length}
                     </button>
                   ))}
                 </div>
