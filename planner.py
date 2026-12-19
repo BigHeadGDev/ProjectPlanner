@@ -17,6 +17,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
+from backups import Backups
+from data_api import routes
 from categories import migrate_categories
 from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
@@ -35,10 +37,12 @@ DIST = Path(__file__).parent / "dist"
 @asynccontextmanager
 async def lifespan(app):
     sync.start()
+    backups.start()
     try:
         yield
     finally:
         sync.finish()
+        backups.finish()
 
 
 app = FastAPI(openapi_url=None, lifespan=lifespan)
@@ -56,33 +60,44 @@ def database():
 
 def migrate():
     ROOT.mkdir(parents=True, exist_ok=True)
+    backups.before_upgrade()
     with database() as db:
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version == 0:
-            db.execute("""CREATE TABLE projects(
+        upgrade(db)
+
+
+def upgrade(db, target=5):
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    if version == 0:
+        db.execute("""CREATE TABLE projects(
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL, archived_at TEXT)""")
-            db.execute(
-                "CREATE TABLE selection(slot INTEGER PRIMARY KEY CHECK(slot=1), project_id TEXT REFERENCES projects(id))"
-            )
-            db.execute("INSERT INTO selection VALUES(1, NULL)")
-            db.execute("PRAGMA user_version = 1")
-            version = 1
-        if version == 1:
-            migrate_tasks(db)
-            version = 2
-        if version == 2:
-            migrate_categories(db)
-            version = 3
-        if version == 3:
-            migrate_imports(db)
-            version = 4
-        if version == 4:
-            migrate_sync(db)
-        elif version != 5:
-            raise RuntimeError(
-                "지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요."
-            )
+        db.execute(
+            "CREATE TABLE selection(slot INTEGER PRIMARY KEY CHECK(slot=1), project_id TEXT REFERENCES projects(id))"
+        )
+        db.execute("INSERT INTO selection VALUES(1, NULL)")
+        db.execute("PRAGMA user_version = 1")
+        version = 1
+    if target == 1:
+        return
+    if version == 1:
+        migrate_tasks(db)
+        version = 2
+    if target == 2:
+        return
+    if version == 2:
+        migrate_categories(db)
+        version = 3
+    if target == 3:
+        return
+    if version == 3:
+        migrate_imports(db)
+        version = 4
+    if target == 4:
+        return
+    if version == 4:
+        migrate_sync(db)
+    elif version != 5:
+        raise RuntimeError("지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요.")
 
 
 @app.middleware("http")
@@ -128,6 +143,8 @@ def now():
 
 
 sync = Sync(ROOT, database, now)
+backups = Backups(ROOT, database, sync, upgrade)
+app.include_router(routes(backups))
 app.include_router(sync.router)
 app.include_router(task_router(database, now))
 app.include_router(import_router(database, now))

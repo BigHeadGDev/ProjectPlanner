@@ -73,6 +73,7 @@ def run_window(p, event):
     win = webview.create_window(
         TITLE, p.URL, background_color="#101115", min_size=(720, 500)
     )
+    p.backups.window=win
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
     webview.settings["ALLOW_FILE_URLS"] = False
 
