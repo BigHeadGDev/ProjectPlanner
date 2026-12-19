@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import "./style.css";
+import { Recovery } from "./Data";
 import { SyncSettings } from "./Sync";
 import { Tasks, type Navigator } from "./Tasks";
 import { ImportDialog } from "./Import";
@@ -192,6 +193,9 @@ function App() {
               leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
             />
           )}
+          <Recovery
+            leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
+          />
         </header>
         <section className={work ? "work" : ""}>
           {error && (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { CloudOff, FolderSync, FolderOpen, X } from "lucide-react";
 import { api } from "./editor";
+import { Browse } from "./Data";
 import "./sync.css";
 
 type Link = {
@@ -56,6 +57,7 @@ function Target({
           placeholder="기존 로컬 폴더의 전체 경로 붙여넣기"
           onChange={(e) => setRoot(e.target.value)}
         />
+        <Browse pick={setRoot} />
         <label>
           <input
             type="checkbox"

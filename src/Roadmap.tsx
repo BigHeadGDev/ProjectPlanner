@@ -1,3 +1,4 @@
+import { ExportMenu } from "./Data";
 import { useRef, useState } from "react";
 import {
   SlidersHorizontal,
@@ -356,6 +357,13 @@ export function Roadmap({
           }}
         />
         <b>{matches.length}개</b>
+        <ExportMenu
+          url={url}
+          groups={groups}
+          matches={matches}
+          selected={selectedRows}
+          flush={() => transition(async () => {})}
+        />
         <button
           aria-pressed={filters || filtered}
           onClick={() => showFilters(!filters)}
