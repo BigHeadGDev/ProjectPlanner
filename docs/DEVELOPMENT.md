@@ -22,9 +22,27 @@ $env:PLANNER_HOME = Join-Path $env:TEMP ("planner-" + [guid]::NewGuid())
 $env:PLANNER_PORT = '47822'
 ```
 
+환경 변수를 설정한 **같은 PowerShell 창**에서 아래 명령 중 하나를 실행하세요. 탐색기에서 파일을 더블클릭하면 이 설정이 전달되지 않아 실제 사용자 데이터를 열 수 있습니다.
+
+```powershell
+.\Start.cmd
+```
+
+패키징된 Current를 검증할 때는 개발 서버 대신 다음 명령을 실행하세요.
+
+```powershell
+.\release\Current\ProjectPlanner\ProjectPlanner.exe
+```
+
+후보 배포본을 검증할 때도 같은 창에서 실행하세요. 아래 명령의 후보 폴더 이름은 빌드 결과에 맞게 바꾸세요.
+
+```powershell
+& ".\release\Candidate-버전-식별자\ProjectPlanner\ProjectPlanner.exe"
+```
+
 ## 개발·진단용 실행과 종료
 
-- **Start.cmd**를 더블클릭합니다. 브라우저가 열리지 않으면 실행 창에 나온 주소를 엽니다. 위 설정에서는 `http://127.0.0.1:47822`입니다. 실행 중 다시 더블클릭하면 기존 서버를 사용합니다.
+- `.\Start.cmd` 실행 후 브라우저가 열리지 않으면 실행 창에 나온 주소를 엽니다. 위 설정에서는 `http://127.0.0.1:47822`입니다. 같은 포트와 데이터 폴더로 실행 중인 개발 서버가 있으면 해당 서버를 사용합니다.
 - 서버를 종료하려면 처음 열린 실행 창에서 **Enter**를 누릅니다. 탭만 닫으면 계속 실행됩니다.
 - 포트 충돌 시 PowerShell에서 `$env:PLANNER_PORT = '47823'` 설정 후 `.\Start.cmd`를 실행합니다. 기존 프로세스는 건드리지 않습니다.
 
@@ -38,7 +56,7 @@ $env:PLANNER_PORT = '47822'
 
 스크립트가 별도 `.desktop` 환경에 Python 3.12.16과 requirements-desktop.txt 의존성을 준비하고 React 화면을 빌드한 뒤 PyInstaller로 묶습니다. 첫 빌드에는 인터넷이 필요합니다. npm이 없으면 이미 설치한 node_modules를 사용합니다.
 
-예를 들어 검증할 후보는 위와 같이 격리한 세션에서 실행합니다. 테스트한 후보를 완전히 종료한 후에만 승격하세요. `-UseInstalled`는 의존성 준비를 건너뛰며 화면 빌드와 패키징은 수행합니다.
+후보 실행은 [테스트 데이터 격리](#테스트-데이터-격리) 절차를 따릅니다. 테스트한 후보를 완전히 종료한 후에만 승격하세요. `-UseInstalled`는 의존성 준비를 건너뛰며 화면 빌드와 패키징은 수행합니다.
 
 ## 구조와 호환성
 
