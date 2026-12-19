@@ -372,7 +372,10 @@ def plan(db, doc):
         if len(bucket) > 1:
             for row in bucket:
                 row["reasons"].append("연결 대상 중복")
+    parent_codes = {r["code"]: r["index"] for r in rows if r["code"]}
     for row in rows:
+        if row["raw"].get("parent_code") in parent_codes:
+            row["parent"] = parent_codes[row["raw"]["parent_code"]]
         group = row["group"]
         row["name"] = group_names[group]
         fields = row["fields"]
@@ -438,6 +441,7 @@ def plan(db, doc):
 
 
 def apply_plan(db, doc, preview, now):
+    db.execute("PRAGMA defer_foreign_keys=ON")
     pid = preview["project"]
     batch = str(doc.session)
     stamp_now = now()

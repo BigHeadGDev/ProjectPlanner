@@ -1,10 +1,12 @@
 """Local, text-only recognition. No Markdown or HTML rendering."""
 
+import html
 import re
 from collections import Counter
 
 
 ALIASES = {
+    "parent_code": "상위id",
     "code": "id 작업id 작업번호 번호",
     "title": "작업 작업명 할일 제목 작업제목 작업내용 항목 task title todo",
     "status": "상태 진행상태 진행현황 status",
@@ -295,4 +297,10 @@ def parse(source, mappings):
             parents.append(rows[p]["raw"]["title"])
             p = rows[p]["parent"]
         row["parents"] = parents[::-1]
+    if source.lstrip("\ufeff").startswith("<!-- ProjectPlanner table v1 -->"):
+        for row in rows:
+            row["raw"] = {
+                k: html.unescape(v.replace("<br>", "\n")) for k, v in row["raw"].items()
+            }
+            row["heading"] = html.unescape(row["heading"])
     return tables, rows

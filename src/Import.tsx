@@ -67,6 +67,7 @@ const names: Record<string, string> = {
   ...dates,
   category: "카테고리",
   uuid: "UUID",
+  parent_code: "상위 ID",
   parent_id: "상위 작업",
 };
 const columns = Object.entries(names).filter(
