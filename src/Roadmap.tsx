@@ -11,7 +11,15 @@ import {
   ArrowDown,
   Plus,
   Pencil,
-  Ellipsis,
+  Archive,
+  ArchiveRestore,
+  Trash2,
+  Undo2,
+  FileUp,
+  Copy,
+  Info,
+  Circle,
+  FolderInput,
   ChevronsDownUp,
   ChevronsUpDown,
 } from "lucide-react";
@@ -40,7 +48,10 @@ const cycle: Record<string, string> = {
   "진행 중": "완료",
   완료: "예정",
 };
+import { useMenu, type Item } from "./Menu";
 type Props = {
+  importFile: () => void;
+  trashed: (rows: Task[]) => void;
   url: string;
   groups: Category[];
   items: Task[];
@@ -124,6 +135,8 @@ function Inline({
 }
 
 export function Roadmap({
+  importFile,
+  trashed,
   url,
   groups,
   items,
@@ -234,6 +247,7 @@ export function Roadmap({
       });
       const result = await api<Task[]>(url + "/batch", "POST", data);
       result.forEach(sync);
+      if (action === "trash") trashed(result);
       pick([]);
       choose("");
       setValue("");
@@ -330,21 +344,84 @@ export function Roadmap({
     return n * 12;
   }
   const all = groups.every((g) => fold.includes(g.id));
-  function status(task: Task, state: string) {
+  const menu = useMenu();
+  function changeOne(task: Task, action: string, fields?: Partial<Task>) {
     void transition(async () => {
       const t = latest(task);
-      sync(
-        await api<Task>(url + "/" + t.id, "PUT", {
-          revision: t.revision,
-          event: crypto.randomUUID(),
-          action: "edit",
-          fields: { ...values(t), status: state },
-        }),
-      );
+      const result = await api<Task>(url + "/" + t.id, "PUT", {
+        revision: t.revision,
+        event: crypto.randomUUID(),
+        action,
+        fields: fields ? { ...values(t), ...fields } : undefined,
+      });
+      sync(result);
+      if (action === "trash") trashed([result]);
     });
+  }
+  const caption = (t: Task) => t.code + (multi ? " · 이 작업만" : "");
+  function taskActions(t: Task): Item[] {
+    const result: Item[] = [
+      { label: "상세 정보", icon: <Info />, run: () => open(t) },
+    ];
+    if (!tab)
+      result.push(
+        {
+          label: "상태 변경",
+          icon: <Circle />,
+          children: states.map((s) => ({
+            label: display(s),
+            checked: t.status === s,
+            run: () => status(t, s),
+          })),
+        },
+        {
+          label: "카테고리 이동",
+          icon: <FolderInput />,
+          children: groups.map((g) => ({
+            label: g.name + " · " + g.code,
+            checked: g.id === t.category_id,
+            run: () => changeOne(t, "edit", { category_id: g.id }),
+          })),
+        },
+      );
+    result.push({
+      label: "작업 ID 복사",
+      icon: <Copy />,
+      run: () =>
+        navigator.clipboard
+          .writeText(t.code)
+          .catch(() => alert("복사할 수 없습니다.")),
+    });
+    if (tab === 2)
+      result.push({
+        label: "복원",
+        split: true,
+        icon: <Undo2 />,
+        run: () => changeOne(t, "restore"),
+      });
+    else
+      result.push(
+        {
+          label: tab ? "보관 해제" : "보관함으로 이동",
+          icon: tab ? <ArchiveRestore /> : <Archive />,
+          split: true,
+          run: () => changeOne(t, tab ? "unarchive" : "archive"),
+        },
+        {
+          label: "휴지통으로 이동",
+          icon: <Trash2 />,
+          danger: true,
+          run: () => changeOne(t, "trash"),
+        },
+      );
+    return result;
+  }
+  function status(task: Task, state: string) {
+    changeOne(task, "edit", { status: state });
   }
   return (
     <>
+      {menu.panel}
       <div className="tools">
         <input
           type="search"
@@ -357,6 +434,10 @@ export function Roadmap({
           }}
         />
         <b>{matches.length}개</b>
+        <button className="bring" onClick={importFile}>
+          <FileUp />
+          가져오기
+        </button>
         <ExportMenu
           url={url}
           groups={groups}
@@ -593,6 +674,9 @@ export function Roadmap({
                 <div
                   key={t.id}
                   className="taskrow"
+                  onContextMenu={(e) =>
+                    menu.show(e, caption(t), taskActions(t))
+                  }
                   {...dragging(t.id, false)}
                   data-selected={
                     multi ? picked.includes(t.id) : t.id === selected
@@ -656,23 +740,9 @@ export function Roadmap({
                           move={(by) => moveTask(t.id, g.id, list[j + by].id)}
                         />
                       )}
-                      <div className="pick">
-                        <Ellipsis size={17} />
-                        <select
-                          aria-label={t.code + " 상태 선택"}
-                          title="상태 선택"
-                          value={t.status}
-                          onChange={(e) => status(t, e.target.value)}
-                        >
-                          {states.map((s) => (
-                            <option key={s} value={s}>
-                              {display(s)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
                     </>
                   )}
+                  {menu.button(caption(t), () => taskActions(t))}
                 </div>
               ))}
               {!tab && adding === g.id && (

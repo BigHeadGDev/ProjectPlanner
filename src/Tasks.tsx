@@ -1,3 +1,5 @@
+import { useUndo } from "./Menu";
+import { Pencil } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -104,10 +106,14 @@ const scope = (t: Task) => (t.deleted_at ? 2 : t.archived_at ? 1 : 0);
 export type Navigator = { leave: () => Promise<boolean> };
 
 export function Tasks({
+  renameProject,
+  importFile,
   project,
   name,
   ref,
 }: {
+  renameProject: () => void;
+  importFile: () => void;
   project: string;
   name: string;
   ref: Ref<Navigator>;
@@ -189,6 +195,30 @@ export function Tasks({
     toggle(false);
     editor.select(task);
   }
+  const undo = useUndo();
+  function trashed(rows: Task[]) {
+    undo.notify(
+      rows.length === 1
+        ? rows[0].code
+        : rows.length + "개 작업 (" + rows[0].code + " 외)",
+      () =>
+        transition(async () => {
+          const restored = await api<Task[]>(
+            url + "/batch",
+            "POST",
+            rows.map((t) => ({
+              id: t.id,
+              revision: t.revision,
+              event: crypto.randomUUID(),
+              action: "restore",
+            })),
+          );
+          restored.forEach(update);
+          if (restored.some((t) => t.id === editor.saved.current?.id))
+            select(null);
+        }),
+    );
+  }
   function move(action: Action) {
     void transition(async () => {
       const row = editor.saved.current!;
@@ -198,6 +228,7 @@ export function Tasks({
         revision: row.revision,
       });
       update(result);
+      if (action === "trash") trashed([result]);
       select(null);
     });
   }
@@ -248,9 +279,15 @@ export function Tasks({
       className={"workspace" + (draft ? " split" : "")}
     >
       {records.panel}
+      {undo.panel}
       <div className="tasks">
         <div className="bar">
-          <h1>{name}</h1>
+          <h1 onDoubleClick={renameProject}>
+            <span title={name}>{name}</span>
+            <button title="이름 변경" onClick={renameProject}>
+              <Pencil />
+            </button>
+          </h1>
           {tab === 0 && (
             <button
               className="primary"
@@ -288,6 +325,8 @@ export function Tasks({
           </p>
         )}
         <Roadmap
+          importFile={importFile}
+          trashed={trashed}
           key={tab}
           url={url}
           groups={groups}
@@ -309,7 +348,8 @@ export function Tasks({
           }
           sync={(t) => {
             update(t);
-            if (editor.saved.current?.id === t.id) editor.select(t);
+            if (editor.saved.current?.id === t.id)
+              select(scope(t) === tab ? t : null);
           }}
           append={(t) => set((old) => [...old, t])}
           rename={show}

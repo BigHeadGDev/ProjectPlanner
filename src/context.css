@@ -2,10 +2,10 @@
   width: min(960px, 96vw);
   max-height: 94vh;
   padding: 22px 26px;
-  background: #15161d;
-  border: 1px solid #393b48;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
-  color: #e0e1eb;
+  color: var(--text);
   line-height: 1.55;
 }
 .ctx fieldset {
@@ -26,7 +26,7 @@
   margin: 10px 0;
 }
 .ctxTabs {
-  border-bottom: 1px solid #31323d;
+  border-bottom: 1px solid var(--line);
   padding-bottom: 9px;
   margin-bottom: 16px;
 }
@@ -36,8 +36,8 @@
   padding: 8px 11px;
 }
 .ctx button[aria-pressed="true"] {
-  color: #c8bfff;
-  background: #302b48;
+  color: var(--accent);
+  background: var(--selected);
 }
 .ctx button:disabled {
   opacity: 0.5;
@@ -46,7 +46,7 @@
   display: block;
   background: transparent;
   border: none;
-  color: #b9bbcb;
+  color: var(--muted);
   width: auto;
   font-size: 13px;
   padding: 0;
@@ -57,9 +57,9 @@
 .ctx select {
   display: block;
   width: 100%;
-  background: #101117;
-  color: #e1e2eb;
-  border: 1px solid #343644;
+  background: var(--base);
+  color: var(--text);
+  border: 1px solid var(--line);
   border-radius: 7px;
   padding: 9px;
   font: inherit;
@@ -71,7 +71,7 @@
 }
 .ctx input:focus,
 .ctx textarea:focus {
-  outline: 1px solid #9786ff;
+  outline: 1px solid var(--accent);
 }
 .ctxRow select {
   width: auto;
@@ -80,17 +80,17 @@
 }
 .ctx p,
 .ctx time {
-  color: #a9adbe;
+  color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;
   margin: 8px 0;
 }
 .ctx [role="alert"] {
-  color: #ffae98;
+  color: var(--warm);
 }
 .ctx [role="status"],
 .ctx em[data-active="true"] {
-  color: #89e2be;
+  color: var(--done);
 }
 .ctxSplit,
 .ctxGrid {
@@ -106,7 +106,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .ctxList {
-  border-right: 1px solid #353643;
+  border-right: 1px solid var(--line);
   padding-right: 16px;
 }
 .ctxRows,
@@ -119,7 +119,7 @@
   justify-content: space-between;
   text-align: left;
   padding: 12px 9px;
-  border-bottom: 1px solid #262732;
+  border-bottom: 1px solid var(--hover);
 }
 .ctxRows em {
   white-space: nowrap;
@@ -129,20 +129,20 @@
   margin-top: 0;
 }
 .ctx details {
-  border-top: 1px solid #333540;
+  border-top: 1px solid var(--line);
   margin-top: 8px;
 }
 .ctx summary {
   cursor: pointer;
   font-size: 13px;
-  color: #c0b3ff;
+  color: var(--accent);
   padding: 10px 0;
 }
 .ctxChecks {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  background: #101117;
+  background: var(--base);
   padding: 9px;
   border-radius: 8px;
   max-height: 180px;
@@ -159,7 +159,7 @@
   flex: none;
   width: 15px;
   margin: 0;
-  accent-color: #9582ff;
+  accent-color: var(--accent);
 }
 .ctx .actions {
   margin-top: 16px;

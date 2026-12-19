@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, FolderOpen, DatabaseBackup, X } from "lucide-react";
 import type { Task } from "./editor";
 import type { Category } from "./Roadmap";
@@ -95,6 +95,7 @@ function useModal() {
   return { ref, modal, run, say };
 }
 type ExportProps = {
+  direct?: () => void;
   url: string;
   groups: Category[];
   matches: Task[];
@@ -102,6 +103,7 @@ type ExportProps = {
   flush: () => Promise<boolean>;
 };
 export function ExportMenu({
+  direct,
   url,
   groups,
   matches,
@@ -109,6 +111,13 @@ export function ExportMenu({
   flush,
 }: ExportProps) {
   const { ref, modal, run, say } = useModal();
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || !direct) return;
+    box.addEventListener("close", direct);
+    box.showModal();
+    return () => box.removeEventListener("close", direct);
+  }, [direct]);
   const [format, setFormat] = useState("table");
   const [scope, setScope] = useState("all");
   const [cats, setCats] = useState<string[]>([]);

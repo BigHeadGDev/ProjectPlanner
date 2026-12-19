@@ -1,9 +1,9 @@
 .dataPanel {
   width: min(730px, 94vw);
   max-height: 90vh;
-  background: #16171e;
-  color: #e4e5f1;
-  border: 1px solid #383a49;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: 15px;
   font-size: 14px;
   line-height: 1.55;
@@ -21,24 +21,24 @@
 }
 .dataPanel h3 {
   font-size: 14px;
-  color: #baaaff;
+  color: var(--accent);
   margin: 18px 0 8px;
   overflow-wrap: anywhere;
 }
 .dataPanel p {
-  color: #aaaebe;
+  color: var(--muted);
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 .dataPanel p[role="alert"],
 .dataPanel .caution {
-  color: #ffbb9d;
-  background: #32232a;
+  color: var(--warm);
+  background: var(--danger-bg);
   border-radius: 7px;
   padding: 11px;
 }
 .dataPanel p[role="status"] {
-  color: #88dbc1;
+  color: var(--done);
 }
 .dataRow {
   display: flex;
@@ -60,31 +60,31 @@
   padding: 0;
   width: 15px;
   height: 15px;
-  accent-color: #9578ff;
+  accent-color: var(--accent);
 }
 .dataRow input:not([type]),
 dialog.dataPanel select {
   flex: 1;
   min-width: 200px;
   padding: 10px;
-  background: #101117;
-  border: 1px solid #3d3e4d;
-  color: #ededf5;
+  background: var(--base);
+  border: 1px solid var(--border);
+  color: var(--text);
   border-radius: 6px;
   font-size: 13px;
 }
 dialog.dataPanel button {
   font-size: 13px;
   padding: 8px 10px;
-  color: #d4d5e4;
+  color: var(--text);
   white-space: nowrap;
 }
 dialog.dataPanel button[aria-pressed="true"] {
-  background: #332e51;
-  color: #cfc4ff;
+  background: var(--selected);
+  color: var(--accent);
 }
 dialog.dataPanel button.primary {
-  color: white;
+  color: var(--on-brand);
 }
 .dataPanel button:disabled {
   opacity: 0.45;
@@ -95,25 +95,25 @@ dialog.dataPanel button.primary {
 .fileList {
   max-height: 30vh;
   overflow: auto;
-  background: #111217;
-  border: 1px solid #30303d;
+  background: var(--base);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 5px 10px;
 }
 .fileList button {
   width: 100%;
-  border-bottom: 1px solid #252633;
+  border-bottom: 1px solid var(--subtle);
   flex-wrap: wrap;
 }
 .fileList time,
 .dataRow time {
   margin-left: auto;
-  color: #a1a6be;
+  color: var(--muted);
   font-size: 12px;
 }
 .fileList em {
   width: 70px;
-  color: #bbacfa;
+  color: var(--accent);
 }
 header > button {
   flex: none;

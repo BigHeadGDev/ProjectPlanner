@@ -3,9 +3,9 @@
   height: min(850px, 94dvh);
   max-width: 96vw;
   max-height: 94dvh;
-  color: #eeeef6;
+  color: var(--text);
   padding: 0;
-  background: #15161c;
+  background: var(--surface);
 }
 .importer[open] {
   display: flex;
@@ -35,20 +35,20 @@
 }
 .importer select,
 .importer input:not([type="checkbox"]) {
-  background: #101116;
-  border: 1px solid #353644;
+  background: var(--base);
+  border: 1px solid var(--line);
   padding: 8px 10px;
   border-radius: 6px;
   font:
     13px "Malgun Gothic",
     sans-serif;
-  color: #eeeef6;
+  color: var(--text);
   width: 100%;
   min-width: 0;
 }
 .importer input:focus,
 .importer select:focus {
-  outline: 1px solid #9888ef;
+  outline: 1px solid var(--accent);
 }
 .importer .destination > *:not(svg) {
   width: auto;
@@ -62,14 +62,14 @@
   flex: 1;
   justify-content: center;
   flex-direction: column;
-  border: 1px dashed #63578d;
+  border: 1px dashed var(--border);
   font-size: 16px;
-  background: #1c1b29;
+  background: var(--subtle);
 }
 .dropzone svg {
   width: 34px;
   height: 34px;
-  color: #ab97ff;
+  color: var(--accent);
 }
 .importer small {
   margin: 0;
@@ -79,7 +79,7 @@
 }
 .importer [role="alert"],
 .warning {
-  color: #ffb38f;
+  color: var(--warm);
 }
 .mapping {
   padding: 12px 24px;
@@ -90,7 +90,7 @@
 .mapping summary {
   cursor: pointer;
   font-size: 13px;
-  color: #bfb1ff;
+  color: var(--accent);
 }
 .mapping > div {
   display: flex;
@@ -118,7 +118,7 @@
 .counts span {
   padding: 5px 9px;
   border-radius: 5px;
-  background: #20212c;
+  background: var(--header);
 }
 .counts b {
   margin-left: 5px;
@@ -126,28 +126,28 @@
   background: none;
 }
 [data-type="신규"] {
-  --mark: #68d9b0;
+  --mark: var(--done);
 }
 [data-type="변경"] {
-  --mark: #91c2ff;
+  --mark: var(--blue);
 }
 [data-type="충돌"] {
-  --mark: #ffbb84;
+  --mark: var(--warm);
 }
 [data-type="제외"] {
-  --mark: #888a99;
+  --mark: var(--muted);
 }
 .counts span,
 .flag {
-  color: var(--mark, #bbbace);
+  color: var(--mark, var(--muted));
 }
 .counts button,
 .importfoot button:nth-last-child(2) {
   margin-left: auto;
 }
 .counts button[aria-pressed="true"] {
-  color: #b9abff;
-  background: #302945;
+  color: var(--accent);
+  background: var(--selected);
 }
 .review,
 .raw {
@@ -172,16 +172,16 @@
   padding: 0 22px;
   border-bottom: 1px solid var(--line);
   font-size: 13px;
-  color: #c7c8d3;
+  color: var(--muted);
   min-width: 720px;
 }
 .importline input {
-  accent-color: #9884ef;
+  accent-color: var(--accent);
   width: 15px;
   height: 15px;
 }
 .importline button {
-  color: #f3f3fa;
+  color: var(--text);
   text-align: left;
   padding-left: 0;
 }
@@ -191,20 +191,20 @@
 .importline.legend {
   position: sticky;
   top: 0;
-  background: #20212a;
+  background: var(--header);
   font-size: 12px;
-  color: #acaebc;
+  color: var(--muted);
   min-height: 34px;
 }
 .importline:hover {
-  background: #21222c;
+  background: var(--header);
 }
 .compare {
   display: grid;
   grid-template-columns: 1fr 46%;
   gap: 28px;
   padding: 18px 28px;
-  background: #1b1c26;
+  background: var(--subtle);
   border-bottom: 1px solid var(--line);
   font-size: 13px;
   line-height: 1.6;
@@ -222,17 +222,17 @@
 }
 .noteProposal {
   padding: 4px 12px;
-  border-left: 2px solid #a797ff;
-  background: #242332;
+  border-left: 2px solid var(--accent);
+  background: var(--subtle);
 }
 .importer .noteProposal label {
   display: flex;
-  color: #d3caff;
+  color: var(--accent);
 }
 .noteProposal input[type="checkbox"] {
   width: 15px;
   margin: 0;
-  accent-color: #9884ef;
+  accent-color: var(--accent);
 }
 .choices {
   display: grid;

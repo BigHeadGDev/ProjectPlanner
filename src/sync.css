@@ -7,29 +7,29 @@
 .syncPanel {
   width: min(780px, 94vw);
   max-height: 92vh;
-  background: #15161d;
-  color: #dddfea;
-  border: 1px solid #3b3d4b;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: 14px;
   font-size: 13px;
   overflow: auto;
 }
 .syncPanel p,
 .syncPanel time {
-  color: #a6aab9;
+  color: var(--muted);
   margin: 7px 0;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .syncPanel fieldset {
-  border: 1px solid #393b49;
+  border: 1px solid var(--border);
   border-radius: 9px;
   padding: 9px 16px 14px;
   margin: 18px 0 0;
   min-width: 0;
 }
 .syncPanel legend {
-  color: #c0b3ff;
+  color: var(--accent);
   font-size: 15px;
   font-weight: 600;
   padding: 0 6px;
@@ -46,7 +46,7 @@
   height: 15px;
 }
 .syncRow input:focus-visible {
-  outline: 1px solid #9985ff;
+  outline: 1px solid var(--accent);
 }
 .syncRow label {
   white-space: nowrap;
@@ -61,11 +61,11 @@
   min-width: 220px;
   padding: 9px;
   border-radius: 6px;
-  background: #101116;
-  border: 1px solid #353744;
+  background: var(--base);
+  border: 1px solid var(--line);
 }
 .syncRow input {
-  accent-color: #967dea;
+  accent-color: var(--accent);
 }
 .syncPanel button {
   font-size: 13px;
@@ -75,17 +75,17 @@
   opacity: 0.5;
 }
 .syncPanel b {
-  color: #bfb0ff;
+  color: var(--accent);
   line-height: 26px;
   padding: 0 8px;
 }
 .syncPanel summary {
   cursor: pointer;
-  color: #b1b4c2;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .syncPanel [role="alert"] {
-  color: #ffaba9;
+  color: var(--danger);
 }
 .syncPanel svg {
   width: 16px;

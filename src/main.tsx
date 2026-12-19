@@ -9,18 +9,34 @@ import {
   Search,
   ChevronRight,
   Pencil,
+  Trash2,
+  Undo2,
+  FolderSync,
+  Download,
+  Sun,
+  Moon,
   ArchiveRestore,
   Database,
   FolderOpen,
   X,
 } from "lucide-react";
 import "./style.css";
-import { Recovery } from "./Data";
+import { useMenu, useUndo, type Item } from "./Menu";
+import { api, type Task } from "./editor";
+import type { Category } from "./Roadmap";
+import { Recovery, ExportMenu } from "./Data";
 import { SyncSettings } from "./Sync";
 import { Tasks, type Navigator } from "./Tasks";
 import { ImportDialog } from "./Import";
 
+import "./theme.css";
 type Project = {
+  opened: number | null;
+  deleted_at: string | null;
+  tasks: number;
+  events: number;
+  decisions: number;
+  imports: number;
   id: string;
   name: string;
   updated_at: string;
@@ -35,6 +51,37 @@ const date = new Intl.DateTimeFormat("ko-KR", {
 const endpoint = "/api/projects";
 
 function App() {
+  const [light, theme] = useState(
+    document.documentElement.dataset.theme === "light",
+  );
+  const toggle = (
+    <button
+      className="theme"
+      title={light ? "다크 모드로 전환" : "라이트 모드로 전환"}
+      aria-label="라이트 모드"
+      role="switch"
+      aria-checked={light}
+      onClick={() => {
+        document.documentElement.dataset.theme = localStorage.theme = light
+          ? "dark"
+          : "light";
+        theme(!light);
+      }}
+    >
+      <Sun />
+      <Moon />
+    </button>
+  );
+  const menu = useMenu(),
+    undo = useUndo();
+  const [bin, setBin] = useState(false);
+  const [pending, ask] = useState<Project[]>([]);
+  const [tool, launch] = useState<{
+    url: string;
+    groups?: Category[];
+    matches?: Task[];
+  } | null>(null);
+  const confirmBox = useRef<HTMLDialogElement>(null);
   const [compact, collapse] = useState(localStorage.sidebar === "hidden");
   const [importing, startImport] = useState(false);
   const [data, setData] = useState<State>({ items: [], selected: null });
@@ -47,7 +94,15 @@ function App() {
   const input = useRef<HTMLInputElement>(null);
   const current = data.items.find((p) => p.id === data.selected);
   const archived = view === "archive";
-  const matches = data.items.filter((p) => !!p.archived_at === archived);
+  const trash = archived && bin;
+  const active = data.items.filter((p) => !p.archived_at && !p.deleted_at);
+  const recent = active
+    .filter((p) => p.opened)
+    .sort((a, b) => b.opened! - a.opened!)
+    .slice(0, 5);
+  const matches = data.items.filter((p) =>
+    trash ? p.deleted_at : !p.deleted_at && !!p.archived_at === archived,
+  );
   const visible = matches.filter((p) =>
     p.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
@@ -68,6 +123,13 @@ function App() {
   }
   useEffect(refresh, []);
   async function change(path: string, name?: string) {
+    if (busy) return;
+    if (
+      path.endsWith("/select") &&
+      tasks.current &&
+      !(await tasks.current.leave())
+    )
+      return;
     setBusy(true);
     try {
       const response = await fetch(endpoint + path, {
@@ -109,11 +171,230 @@ function App() {
   async function go(next: typeof view) {
     if (tasks.current && !(await tasks.current.leave())) return;
     search("");
+    setBin(false);
     setView(next);
   }
   const work = view === "work" && current;
+  async function importFile() {
+    if (!tasks.current || (await tasks.current.leave())) startImport(true);
+  }
+  const createButtons = (
+    <div className="createButtons">
+      <button className="bring" disabled={busy || error} onClick={importFile}>
+        <FileUp />
+        Markdown 가져오기
+      </button>
+      <button
+        className="primary"
+        disabled={busy || error}
+        onClick={() => show(null)}
+      >
+        <Plus />새 프로젝트
+      </button>
+    </div>
+  );
+  function confirm(rows: Project[]) {
+    ask(rows);
+    confirmBox.current?.showModal();
+  }
+  async function recover(p: Project) {
+    if (tasks.current && !(await tasks.current.leave())) return;
+    setBusy(true);
+    try {
+      await api(
+        endpoint +
+          "/" +
+          p.id +
+          "/recover?deleted_at=" +
+          encodeURIComponent(p.deleted_at!),
+        "POST",
+      );
+      await load();
+    } catch {
+      fail(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    setBusy(true);
+    try {
+      const first = pending[0];
+      if (first.deleted_at) {
+        const res = await fetch("/api/trash/purge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            confirmed: true,
+            targets: Object.fromEntries(
+              pending.map((p) => [p.id, p.deleted_at]),
+            ),
+          }),
+        });
+        if (!res.ok)
+          throw Error(
+            "안전 백업 실패 또는 대상 변경으로 삭제를 완료하지 못했습니다.",
+          );
+      } else {
+        const stamp = await api<string>(
+          endpoint + "/" + first.id + "/trash",
+          "POST",
+        );
+        undo.notify(first.name, () => recover({ ...first, deleted_at: stamp }));
+      }
+      await load();
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "처리 실패");
+      fail(true);
+    } finally {
+      confirmBox.current?.close();
+      setBusy(false);
+    }
+  }
+  async function exportFile(p: Project) {
+    const url = endpoint + "/" + p.id + "/tasks";
+    setBusy(true);
+    try {
+      const [groups, rows] = await Promise.all([
+        api<Category[]>(url + "/categories"),
+        api<Task[]>(url),
+      ]);
+      launch({
+        url,
+        groups,
+        matches: rows.filter((t) => !t.deleted_at && !t.archived_at),
+      });
+    } catch {
+      fail(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function actions(p: Project): Item[] {
+    const base = "/" + p.id;
+    if (p.deleted_at)
+      return [
+        { label: "복원", icon: <Undo2 />, run: () => recover(p) },
+        {
+          label: "영구 삭제",
+          danger: true,
+          split: true,
+          icon: <Trash2 />,
+          run: () => confirm([p]),
+        },
+      ];
+    const items: Item[] = p.archived_at
+      ? [
+          {
+            label: "보관 해제",
+            icon: <ArchiveRestore />,
+            run: () => change(base + "/restore"),
+          },
+        ]
+      : [
+          {
+            label: "프로젝트 열기",
+            icon: <FolderOpen />,
+            run: () => change(base + "/select"),
+          },
+          { label: "이름 변경", icon: <Pencil />, run: () => show(p) },
+          {
+            label: "동기화 설정",
+            icon: <FolderSync />,
+            run: () => launch({ url: p.id }),
+          },
+          { label: "내보내기", icon: <Download />, run: () => exportFile(p) },
+          {
+            label: "보관함으로 이동",
+            split: true,
+            icon: <Archive />,
+            run: () => change(base + "/archive"),
+          },
+        ];
+    return [
+      ...items,
+      {
+        label: "휴지통으로 이동",
+        danger: true,
+        split: !!p.archived_at,
+        icon: <Trash2 />,
+        run: () => confirm([p]),
+      },
+    ];
+  }
   return (
     <>
+      {menu.panel}
+      {undo.panel}
+      {tool && (
+        <div className="directTool">
+          {tool.groups ? (
+            <ExportMenu
+              direct={() => launch(null)}
+              url={tool.url}
+              groups={tool.groups}
+              matches={tool.matches!}
+              selected={[]}
+              flush={async () => true}
+            />
+          ) : (
+            <SyncSettings
+              direct={() => launch(null)}
+              project={tool.url}
+              leave={async () => true}
+            />
+          )}
+        </div>
+      )}
+      <dialog
+        ref={confirmBox}
+        className="confirmBox"
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        aria-label="프로젝트 삭제 확인"
+      >
+        <h3>
+          {pending[0]?.deleted_at
+            ? "프로젝트 영구 삭제"
+            : "프로젝트를 휴지통으로 이동할까요?"}
+        </h3>
+        <div className="targets">
+          {pending.map((p) => (
+            <div key={p.id}>
+              {p.name}{" "}
+              {p.deleted_at && (
+                <div>
+                  작업 {p.tasks} · 결정 {p.decisions} · 변경 이력 {p.events} ·
+                  원본 문서 {p.imports}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <p>
+          {pending[0]?.deleted_at
+            ? "안전 백업 후 관련 데이터를 모두 삭제합니다. 실행 취소할 수 없습니다."
+            : "기존 보관 상태로 복원할 수 있습니다. 동기화는 중지되며 복원 후 직접 켜야 합니다."}
+        </p>
+        <p>외부 폴더와 기록, 기존 백업 파일은 그대로 남습니다.</p>
+        <div className="actions">
+          <button
+            autoFocus
+            disabled={busy}
+            onClick={() => confirmBox.current?.close()}
+          >
+            취소
+          </button>
+          <button disabled={busy} className="destroy" onClick={remove}>
+            {busy
+              ? "처리 중…"
+              : pending[0]?.deleted_at
+                ? pending.length + "개 영구 삭제"
+                : "휴지통으로 이동"}
+          </button>
+        </div>
+      </dialog>
       <aside className={compact ? "collapsed" : ""}>
         <strong>
           <img src="/logo.png" width="26" height="26" alt="" /> Project Planner
@@ -131,39 +412,29 @@ function App() {
           onClick={() => go("archive")}
         >
           <Archive />
-          프로젝트 보관함
+          프로젝트 관리
         </button>
-        <button
-          disabled={busy || error}
-          onClick={async () => {
-            if (!tasks.current || (await tasks.current.leave()))
-              startImport(true);
-          }}
-        >
-          <FileUp />
-          Markdown 가져오기
-        </button>
-        {current && (
-          <>
-            <small>마지막 프로젝트</small>
-            <button
-              className={work ? "active" : ""}
-              onClick={() => change("/" + current.id + "/select")}
-              disabled={busy || !!work}
-            >
-              <FolderOpen />
-              <span>{current.name}</span>
-            </button>
-          </>
-        )}
+        {!!recent.length && <small>최근 프로젝트</small>}
+        {recent.map((p) => (
+          <button
+            key={p.id}
+            className={work && current === p ? "active" : ""}
+            title={p.name}
+            disabled={busy || !!(work && current === p)}
+            onClick={() => change("/" + p.id + "/select")}
+          >
+            <FolderOpen />
+            <span>{p.name}</span>
+          </button>
+        ))}
         <footer>
           <Database />
-          로컬 저장소
+          로컬 저장소{toggle}
         </footer>
       </aside>
       {importing && (
         <ImportDialog
-          projects={data.items.filter((p) => !p.archived_at)}
+          projects={active}
           target={work ? current.id : undefined}
           close={() => startImport(false)}
         />
@@ -179,7 +450,8 @@ function App() {
           >
             <PanelLeft />
           </button>
-          워크스페이스 <ChevronRight /> {archived ? "보관함" : "프로젝트"}{" "}
+          {compact && toggle}워크스페이스 <ChevronRight />{" "}
+          {archived ? "프로젝트 관리" : "프로젝트"}{" "}
           {work && (
             <>
               <ChevronRight />
@@ -197,7 +469,7 @@ function App() {
             leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
           />
         </header>
-        <section className={work ? "work" : ""}>
+        <section inert={!!work && busy} className={work ? "work" : ""}>
           {error && (
             <p role="alert">
               저장 상태를 확인할 수 없습니다.{" "}
@@ -208,6 +480,8 @@ function App() {
             <Tasks
               ref={tasks}
               key={current.id}
+              renameProject={() => show(current)}
+              importFile={importFile}
               name={current.name}
               project={current.id}
             />
@@ -215,18 +489,39 @@ function App() {
             <>
               <div className="bar">
                 <h1>
-                  {archived ? "보관함" : "프로젝트"} <em>{matches.length}</em>
+                  {archived ? "프로젝트 관리" : "프로젝트"}{" "}
+                  <em>{matches.length}</em>
                 </h1>
-                {!archived && (
-                  <button
-                    className="primary"
-                    disabled={busy || error}
-                    onClick={() => show(null)}
-                  >
-                    <Plus />새 프로젝트
-                  </button>
-                )}
+                {!archived
+                  ? createButtons
+                  : trash &&
+                    !!matches.length && (
+                      <button
+                        className="danger"
+                        disabled={busy}
+                        onClick={() => confirm(matches)}
+                      >
+                        <Trash2 />
+                        휴지통 비우기
+                      </button>
+                    )}
               </div>
+              {archived && (
+                <div className="manageTabs">
+                  {["보관함", "휴지통"].map((label, i) => (
+                    <button
+                      key={label}
+                      aria-pressed={bin === !!i}
+                      onClick={() => {
+                        setBin(!!i);
+                        search("");
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <label>
                 <Search />
                 <input
@@ -240,22 +535,35 @@ function App() {
               <div className="table">
                 <div className="row head">
                   <span>프로젝트 이름</span>
-                  <span>최근 수정</span>
+                  <span>{trash ? "삭제 시각" : "최근 수정"}</span>
                   <span>관리</span>
                 </div>
                 {visible.map((p) => (
-                  <div key={p.id} className="row">
+                  <div
+                    key={p.id}
+                    className="row"
+                    onContextMenu={(e) =>
+                      !busy && menu.show(e, p.name, actions(p))
+                    }
+                  >
                     <button
                       className="project"
-                      disabled={archived || busy}
+                      disabled={busy}
+                      aria-disabled={archived}
+                      tabIndex={archived ? -1 : 0}
                       title={p.name}
-                      onClick={() => change("/" + p.id + "/select")}
+                      onClick={() =>
+                        !archived && change("/" + p.id + "/select")
+                      }
                     >
                       <b
                         style={{
-                          color: ["#ac9aff", "#68d8bf", "#ffb478", "#85baff"][
-                            parseInt(p.id[0], 16) % 4
-                          ],
+                          color: [
+                            "var(--accent)",
+                            "var(--teal)",
+                            "var(--warm)",
+                            "var(--blue)",
+                          ][parseInt(p.id[0], 16) % 4],
                         }}
                       >
                         {Array.from(p.name)[0].toUpperCase()}
@@ -263,29 +571,12 @@ function App() {
                       <span>{p.name}</span>
                       {p === current && <i>최근 사용</i>}
                     </button>
-                    <time>{date.format(new Date(p.updated_at))}</time>
-                    <div className="actions">
-                      <button
-                        disabled={busy}
-                        title="이름 변경"
-                        aria-label="이름 변경"
-                        onClick={() => show(p)}
-                      >
-                        <Pencil />
-                      </button>
-                      <button
-                        disabled={busy}
-                        title={archived ? "보관 해제" : "보관"}
-                        aria-label={archived ? "보관 해제" : "보관"}
-                        onClick={() =>
-                          change(
-                            "/" + p.id + (archived ? "/restore" : "/archive"),
-                          )
-                        }
-                      >
-                        {archived ? <ArchiveRestore /> : <Archive />}
-                      </button>
-                    </div>
+                    <time>
+                      {p.deleted_at
+                        ? new Date(p.deleted_at).toLocaleString("ko-KR")
+                        : date.format(new Date(p.updated_at))}
+                    </time>
+                    {menu.button(p.name, () => actions(p), busy)}
                   </div>
                 ))}
                 {!visible.length && (
@@ -299,14 +590,12 @@ function App() {
                           : query
                             ? "검색 결과가 없습니다"
                             : archived
-                              ? "보관한 프로젝트가 없습니다"
+                              ? trash
+                                ? "휴지통이 비어 있습니다"
+                                : "보관한 프로젝트가 없습니다"
                               : "첫 프로젝트를 만들어 보세요"}
                     </h3>
-                    {!busy &&
-                      !error &&
-                      !query &&
-                      !archived &&
-                      "새 프로젝트를 눌러 이름을 입력하세요."}
+                    {!busy && !error && !query && !archived && createButtons}
                   </article>
                 )}
               </div>

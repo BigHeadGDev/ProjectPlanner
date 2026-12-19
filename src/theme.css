@@ -1,0 +1,363 @@
+:root {
+  --base: #101116;
+  --sidebar: #17181e;
+  --surface: #16171d;
+  --header: #22232d;
+  --subtle: #20212b;
+  --hover: #292b37;
+  --line: #2b2d37;
+  --border: #797e93;
+  --text: #f0f0f5;
+  --muted: #aaadbf;
+  --brand: #755cdb;
+  --brand-hover: #684ed1;
+  --on-brand: #fff;
+  --accent: #bfafff;
+  --selected: #2c2845;
+  --teal: #58c4b0;
+  --progress: #e8b84b;
+  --done: #58c6a0;
+  --tick: #101a17;
+  --waiting: #383122;
+  --danger: #ff8991;
+  --danger-bg: #382328;
+  --warm: #ffb478;
+  --blue: #85baff;
+  --shade: #0009;
+  --shadow: 0 10px 36px #0006;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --base: #f5f6fa;
+  --sidebar: #fff;
+  --surface: #fff;
+  --header: #eceef5;
+  --subtle: #f1f3fa;
+  --hover: #e9ebf6;
+  --line: #e1e4ec;
+  --border: #7b8194;
+  --text: #202231;
+  --muted: #626779;
+  --brand: #6548d3;
+  --brand-hover: #5438bc;
+  --accent: #593ccb;
+  --selected: #ede8ff;
+  --teal: #08796c;
+  --progress: #996000;
+  --done: #11815b;
+  --tick: #fff;
+  --waiting: #fff5cf;
+  --danger: #c42d41;
+  --danger-bg: #ffeaed;
+  --warm: #994805;
+  --blue: #245baf;
+  --shade: #16172855;
+  --shadow: 0 10px 36px #23204422;
+}
+* {
+  scrollbar-color: var(--border) transparent;
+  scrollbar-width: thin;
+  accent-color: var(--brand);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root,
+  aside,
+  .group,
+  .ghead,
+  .table,
+  .head,
+  header,
+  button,
+  .panel,
+  dialog,
+  input,
+  textarea,
+  select,
+  label {
+    transition:
+      background-color 0.17s,
+      color 0.17s,
+      border-color 0.17s;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+button:disabled:not(.project, .active) {
+  opacity: 0.55;
+}
+button.primary:hover:enabled,
+button.primary {
+  color: var(--on-brand);
+}
+button.primary:hover:enabled {
+  background: var(--brand-hover);
+}
+dialog {
+  color: var(--text);
+}
+aside {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: auto;
+}
+aside > button {
+  flex-shrink: 0;
+  text-align: left;
+}
+footer {
+  padding-inline: 6px;
+  gap: 7px;
+  white-space: nowrap;
+}
+button.theme {
+  border-radius: 30px;
+  display: flex;
+  flex: none;
+  gap: 1px;
+  margin-left: auto;
+  padding: 3px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+}
+.theme svg {
+  padding: 5px;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.theme[aria-checked="true"] svg:first-child,
+.theme[aria-checked="false"] svg:last-child {
+  color: var(--accent);
+  background: var(--selected);
+}
+header .theme {
+  margin: 0;
+}
+.createButtons,
+.manageTabs,
+.notices > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+article .createButtons {
+  justify-content: center;
+  margin-top: 20px;
+}
+.bar:has(.createButtons) {
+  flex-wrap: wrap;
+}
+button.bring,
+.tools button.bring {
+  color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 10%, transparent);
+  font-weight: 600;
+}
+button.bring:hover:enabled {
+  background: color-mix(in srgb, var(--teal) 18%, transparent);
+  color: var(--teal);
+}
+.manageTabs {
+  border-bottom: 1px solid var(--line);
+}
+.manageTabs button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.manageTabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.directTool > button {
+  display: none;
+}
+.row > .dots {
+  justify-self: center;
+}
+.row time {
+  font-size: 12px;
+}
+.dots {
+  padding: 6px 9px;
+  color: var(--muted);
+}
+.taskrow .dots {
+  padding: 5px 7px;
+}
+.tasks h1 {
+  min-width: 0;
+}
+.tasks h1 button {
+  padding: 5px;
+  flex: none;
+}
+.tasks h1 svg {
+  width: 15px;
+}
+.popup,
+.notices > div {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.popup {
+  position: fixed;
+  z-index: 200;
+  width: min(214px, calc(100vw - 12px));
+  overflow: auto;
+  max-height: calc(100dvh - 12px);
+  padding: 5px;
+  font-size: 13px;
+}
+.popup button {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  color: var(--text);
+}
+.popup button span {
+  flex: 1;
+}
+.popup svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.popup button[aria-expanded="true"],
+.popup button:focus-visible {
+  background: var(--selected);
+  color: var(--accent);
+}
+.popup hr {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.caption {
+  color: var(--muted);
+  padding: 6px 11px;
+  font-size: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+button.danger,
+.popup .danger,
+.danger svg {
+  color: var(--danger);
+}
+button.danger:hover:enabled {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+button.destroy,
+button.destroy:hover:enabled {
+  background: var(--danger);
+  color: var(--base);
+  font-weight: 700;
+}
+.confirmBox {
+  line-height: 1.6;
+  width: min(470px, 95vw);
+  overflow: auto;
+  max-height: 92vh;
+}
+.confirmBox p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.targets {
+  max-height: 36vh;
+  overflow: auto;
+  margin: 18px 0;
+  overflow-wrap: anywhere;
+}
+.targets > div {
+  padding: 12px;
+  border-radius: 7px;
+  background: var(--subtle);
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.targets > div > div {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+.notices {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 160;
+  max-height: 50vh;
+  overflow: auto;
+  width: max-content;
+  max-width: 94vw;
+  border-radius: 11px;
+}
+.notices > div {
+  padding: 6px 8px 6px 18px;
+  margin-top: 4px;
+  flex-wrap: nowrap;
+}
+.notices button {
+  color: var(--accent);
+  flex: none;
+}
+@media (max-width: 800px) {
+  aside {
+    height: auto;
+    position: static;
+  }
+  aside > button[title] {
+    display: none;
+  }
+  header,
+  footer {
+    display: flex;
+  }
+  header {
+    padding: 0 10px;
+    gap: 4px;
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 48px;
+  }
+  footer {
+    padding: 0;
+    border: 0;
+    margin-left: auto;
+  }
+  .workspace.split {
+    display: block;
+  }
+}
+
+.project[aria-disabled="true"] {
+  pointer-events: none;
+}
+:root input::placeholder,
+:root textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.87;
+}
+@media (max-width: 800px) {
+  main header {
+    height: auto;
+  }
+  aside > button[title] {
+    display: flex;
+    max-width: 150px;
+  }
+  aside > small {
+    display: none;
+  }
+}

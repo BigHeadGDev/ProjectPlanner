@@ -44,8 +44,8 @@
   white-space: nowrap;
 }
 .workspace nav button[aria-pressed="true"] {
-  border-color: #a390ff;
-  color: #d2c8ff;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .workspace em {
   font-size: 11px;
@@ -70,10 +70,10 @@
   font-size: 13px;
 }
 .tasks [role="alert"] {
-  color: #ff929e;
+  color: var(--danger);
   position: sticky;
   top: 0;
-  background: #281f28;
+  background: var(--danger-bg);
   padding: 8px;
   z-index: 2;
 }
@@ -81,8 +81,7 @@
 .ghead,
 .taskrow,
 .arrows,
-.inline,
-.pick {
+.inline {
   display: flex;
   align-items: center;
 }
@@ -93,8 +92,7 @@
 }
 .tools button,
 .ghead > button:not(.disclose),
-.arrows button,
-.pick {
+.arrows button {
   color: var(--muted);
   font-size: 12px;
   gap: 6px;
@@ -111,24 +109,24 @@
 .check span {
   display: grid;
   place-items: center;
-  border: 1.5px solid #727789;
+  border: 1.5px solid var(--border);
   border-radius: 4px;
   width: 15px;
   height: 15px;
 }
 .tools button[aria-pressed="true"] span {
-  background: #7966d5;
-  color: white;
+  background: var(--brand);
+  color: var(--on-brand);
 }
 .group {
   margin-bottom: 10px;
-  background: #15161c;
+  background: var(--surface);
   border-radius: 8px;
-  border: 1px solid #292a34;
+  border: 1px solid var(--hover);
 }
 .ghead {
   min-height: 34px;
-  background: #20212b;
+  background: var(--header);
   border-radius: 7px;
   padding: 0 7px;
 }
@@ -140,13 +138,13 @@
   gap: 9px;
 }
 .disclose span {
-  color: #f2f2fa;
+  color: var(--text);
   font-size: 14px;
   font-weight: 600;
 }
 .disclose em {
-  color: #c3b5ff;
-  background: #363049;
+  color: var(--accent);
+  background: var(--selected);
 }
 .disclose time {
   white-space: nowrap;
@@ -159,28 +157,28 @@
 .taskrow {
   min-height: 31px;
   padding: 0 10px 0 6px;
-  border-top: 1px solid #23242d;
+  border-top: 1px solid var(--header);
 }
 .taskrow:hover,
 .taskrow:focus-within {
-  background: #1e202a;
+  background: var(--subtle);
 }
 .taskrow[data-selected="true"] {
-  background: #292640;
-  box-shadow: inset 3px 0 #a794ff;
+  background: var(--selected);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .tasklink {
   font:
     13px "Malgun Gothic",
     sans-serif;
-  color: #e3e4ed;
+  color: var(--text);
   padding: 5px 3px;
 }
 .tasklink span:first-child {
   font:
     12px Consolas,
     monospace;
-  color: #a1a6b8;
+  color: var(--muted);
   width: 66px;
   flex: none;
 }
@@ -188,7 +186,7 @@
   flex: none;
 }
 .taskrow[data-state="완료"] .tasklink span:nth-child(2) {
-  color: #9499a9;
+  color: var(--muted);
   text-decoration: line-through;
 }
 .check {
@@ -200,28 +198,14 @@
   stroke-width: 3;
 }
 [data-state="진행 중"] .check span {
-  color: #ffd269;
-  border-color: #e8bb57;
-  background: #383122;
+  color: var(--progress);
+  border-color: var(--progress);
+  background: var(--waiting);
 }
 [data-state="완료"] .check span {
-  color: #101a17;
-  border-color: #62cd9e;
-  background: #62cd9e;
-}
-.pick {
-  position: relative;
-  cursor: pointer;
-}
-.pick:focus-within {
-  outline: 1px solid #a797ff;
-}
-.pick select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
+  color: var(--tick);
+  border-color: var(--done);
+  background: var(--done);
 }
 .arrows {
   opacity: 0;
@@ -237,8 +221,8 @@
 .inline {
   padding: 6px 16px;
   gap: 9px;
-  background: #222133;
-  color: #b8a8ff;
+  background: var(--subtle);
+  color: var(--accent);
 }
 .inline input {
   width: 100%;
@@ -256,10 +240,10 @@
 .panel summary {
   cursor: pointer;
   padding: 13px 0;
-  color: #c4c5d2;
+  color: var(--muted);
 }
 .panel [role="alert"] {
-  color: #ffa6ac;
+  color: var(--danger);
 }
 @container (max-width:480px) {
   .tasks nav {
@@ -280,7 +264,7 @@
 }
 .panel {
   border-left: 1px solid var(--line);
-  background: #16171d;
+  background: var(--surface);
   padding: 18px 24px;
 }
 .panel strong {
@@ -310,9 +294,9 @@
   padding: 9px 10px;
   border-radius: 6px;
   margin-top: 6px;
-  background: #101115;
-  border: 1px solid #32343d;
-  color: #ececf4;
+  background: var(--base);
+  border: 1px solid var(--line);
+  color: var(--text);
   font:
     14px/1.45 "Malgun Gothic",
     sans-serif;
@@ -320,7 +304,7 @@
 .panel input:focus,
 .panel textarea:focus,
 .panel select:focus {
-  outline: 1px solid #9282ef;
+  outline: 1px solid var(--accent);
 }
 .panel textarea {
   resize: vertical;
@@ -399,7 +383,7 @@ header button {
   padding: 6px;
 }
 header button svg {
-  color: #b7b5cb;
+  color: var(--muted);
   width: 18px;
 }
 header span,
@@ -426,9 +410,9 @@ header span,
 }
 .tools input,
 .tools select {
-  background: #191b23;
-  color: #d5d6e1;
-  border: 1px solid #333544;
+  background: var(--subtle);
+  color: var(--text);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 5px 8px;
   font: inherit;
@@ -448,8 +432,8 @@ header span,
 }
 .tools button[aria-pressed="true"],
 .bulk {
-  background: #28253e;
-  color: #c8bbff;
+  background: var(--selected);
+  color: var(--accent);
 }
 .tools button:disabled {
   opacity: 0.5;
@@ -470,7 +454,7 @@ header span,
   margin: 0 0 9px;
 }
 .metrics b {
-  color: #b6a8ff;
+  color: var(--accent);
   margin-right: 12px;
   font-weight: 500;
 }
@@ -478,17 +462,17 @@ header span,
   width: 16px;
   height: 16px;
   margin: 0 9px;
-  accent-color: #9983ff;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 .disclose {
   min-width: 170px;
 }
 .disclose time {
-  color: #aaaec1;
+  color: var(--muted);
 }
 .over {
-  box-shadow: inset 0 2px #b6a3ff !important;
+  box-shadow: inset 0 2px var(--accent) !important;
 }
 [draggable="true"]:active {
   cursor: grabbing;
@@ -507,7 +491,7 @@ header span,
 }
 .resize:hover,
 .resize:active {
-  background: #7863cf;
+  background: var(--brand);
 }
 @media (max-width: 1050px) {
   .resize {
@@ -541,7 +525,7 @@ header span,
   min-width: 0;
 }
 .tools button.primary {
-  color: white;
+  color: var(--on-brand);
 }
 .tools button:disabled {
   opacity: 0.45;
@@ -554,7 +538,7 @@ header span,
 }
 .tools input:focus,
 .tools select:focus {
-  outline: 1px solid #9583ee;
+  outline: 1px solid var(--accent);
 }
 .panel .actions {
   gap: 5px;

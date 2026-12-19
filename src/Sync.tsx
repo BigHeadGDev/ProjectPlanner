@@ -171,13 +171,22 @@ function Target({
   );
 }
 export function SyncSettings({
+  direct,
   project,
   leave,
 }: {
+  direct?: () => void;
   project: string;
   leave: () => Promise<boolean>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const box = dialog.current;
+    if (!box || !direct) return;
+    box.addEventListener("close", direct);
+    box.showModal();
+    return () => box.removeEventListener("close", direct);
+  }, [direct]);
   const [links, set] = useState<Links>({});
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
