@@ -139,7 +139,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
 
         assert (
             create(other, get(other + "/categories")[0]["id"], "다음 작업")["code"]
-            == "PT-100"
+            == "PT100"
         )
         assert post(path + "/categories", {"name": "중복", "code": "pt"}).status == 409
         groups = page.locator(".group")
@@ -169,7 +169,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         expect(row("임시 항목")).to_have_count(0)
         enter("주요 기능 우선순위 정리")
         enter("사용자 흐름 설계")
-        expect(row("사용자 흐름")).to_contain_text("PT-04")
+        expect(row("사용자 흐름")).to_contain_text("PT04")
         for g, titles in zip(
             cats,
             [
@@ -201,7 +201,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 create(path, g["id"], title)
         page.reload()
         expect(page.locator(".taskrow")).to_have_count(20)
-        assert {t["code"] for t in get()} >= {"PT-03", "UI-01", "FE-01", "QA-01"}
+        assert {t["code"] for t in get()} >= {"PT03", "UI01", "FE01", "QA01"}
         click("전체 접기")
         expect(page.locator(".taskrow:visible")).to_have_count(0)
         click("전체 펼치기")
@@ -210,11 +210,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         groups.first.locator(".disclose").click()
         groups.first.locator(".ghead").hover()
         groups.first.locator(".ghead").get_by_title("아래로 이동").click()
-        expect(groups.first).to_contain_text("UI-01")
+        expect(groups.first).to_contain_text("UI01")
         groups.first.locator(".ghead").get_by_title("아래로 이동").click()
         expect(groups.first).to_contain_text("PT-01")
         groups.first.locator(".taskrow").nth(2).get_by_title("위로 이동").click()
-        expect(groups.first.locator(".tasklink").nth(1)).to_contain_text("PT-04")
+        expect(groups.first.locator(".tasklink").nth(1)).to_contain_text("PT04")
 
         def cycle(code, initial, final):
             page.get_by_role("checkbox", name=code + " " + initial, exact=True).click()
@@ -227,16 +227,16 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             ("진행 중", "완료"),
             ("완료", "미시작"),
         ]:
-            cycle("UI-01", start, end)
+            cycle("UI01", start, end)
         assert not page.locator(".panel").count()
-        key = next(t["id"] for t in get() if t["code"] == "UI-01")
+        key = next(t["id"] for t in get() if t["code"] == "UI01")
         assert [
             e["changes"]["status"][1]
             for e in reversed(get(path + "/" + key + "/events"))
         ] == ["예정", "진행 중", "완료", "예정"]
-        for code in ["PT-03", "PT-04", "UI-01", "FE-01", "UI-02", "FE-02", "QA-01"]:
+        for code in ["PT03", "PT04", "UI01", "FE01", "UI02", "FE02", "QA01"]:
             cycle(code, "미시작", "진행 중")
-            if code not in ["UI-02", "FE-02", "QA-01"]:
+            if code not in ["UI02", "FE02", "QA01"]:
                 cycle(code, "진행 중", "완료")
         field("PT-01 상태 선택").select_option("완료")
         expect(page.get_by_role("checkbox", name="PT-01 완료")).to_be_visible()
@@ -251,7 +251,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         saved()
         page.reload()
         expect(page.locator(".taskrow")).to_have_count(20)
-        expect(groups.first.locator(".tasklink").nth(1)).to_contain_text("PT-04")
+        expect(groups.first.locator(".tasklink").nth(1)).to_contain_text("PT04")
         capture("roadmap")
         row("공통 버튼").click()
         expect(field("설명")).to_have_value(

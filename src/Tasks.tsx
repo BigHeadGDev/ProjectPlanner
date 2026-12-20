@@ -1,3 +1,4 @@
+import { CodeCleanup } from "./CodeCleanup";
 import { useUndo } from "./Menu";
 import { Pencil } from "lucide-react";
 import {
@@ -148,7 +149,10 @@ export function Tasks({
   }
   const changing = useRef(false);
   function update(task: Task) {
-    set((old) => old.map((t) => (t.id === task.id ? task : t)));
+    set((old) => old.map((t) => t.id !== task.id ? t : {
+      ...task,
+      previous_codes: [...new Set([...(t.previous_codes ?? []), t.code])].filter(c => c !== task.code),
+    }));
   }
   const editor = useEditor(url, update);
   const { draft, edit } = editor;
@@ -266,7 +270,15 @@ export function Tasks({
         ) : (
           <input
             {...props}
-            readOnly={key === "code"}
+            onBlur={key === "code" ? () => void editor.flush() : undefined}
+            onKeyDown={key === "code" ? (e) => {
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                edit("code", editor.saved.current!.code, true);
+              }
+            } : undefined}
             onChange={(e) => edit(key, e.target.value)}
           />
         )}
@@ -314,6 +326,10 @@ export function Tasks({
               {v} <em>{items.filter((t) => scope(t) === i).length}</em>
             </button>
           ))}
+          {!tab && ready && (
+            <CodeCleanup url={url} busy={busy} prepare={() => transition(() => select(null))}
+              update={update} />
+          )}
           <button className="ctxTrigger" onClick={() => records.open()}>
             결정·인계
           </button>
@@ -452,6 +468,10 @@ export function Tasks({
                 {field("code")}
                 {field("title")}
               </div>
+              {!tab && <div className="codeHint">
+                {groups.find(g => g.id === draft.category_id)?.code} 접두사 · Enter로 저장 · Esc로 되돌리기
+                <br />카테고리를 이동하면 새 ID가 발급됩니다.
+              </div>}
               {field("status")}
               {field("description", true)}
               {field("memo", true)}

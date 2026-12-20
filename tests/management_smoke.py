@@ -207,7 +207,7 @@ if __name__ == "__main__":
             expect(rows.first).to_contain_text("UX-03")
             rows.first.drag_to(heads.nth(1))
             expect(p.locator(".group").nth(1).locator(".taskrow").last).to_contain_text(
-                "UX-03"
+                "API15"
             )
             heads.nth(1).drag_to(heads.first)
             expect(heads.first).to_contain_text("API")
@@ -239,7 +239,7 @@ if __name__ == "__main__":
             expect(p.locator("aside")).to_be_hidden()
             heads.first.locator(".disclose").click()
             expect(p.locator(".group").first.locator(".taskrow").last).to_contain_text(
-                "UX-03"
+                "API15"
             )
             print("Step 4 OK")
         browser.close()

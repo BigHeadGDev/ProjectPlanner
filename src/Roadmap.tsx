@@ -194,6 +194,7 @@ export function Roadmap({
         (!query ||
           [
             t.code,
+            ...(t.previous_codes ?? []),
             t.title,
             t.description,
             t.memo,
@@ -232,7 +233,8 @@ export function Roadmap({
       ? labels[action as keyof typeof fields] + " → " + label(value)
       : actions[action];
     if (
-      !window.confirm(rows.length + "개 작업에 " + caption + "을 적용할까요?")
+      !window.confirm(rows.length + "개 작업에 " + caption + "을 적용할까요?" +
+        (action === "category_id" ? " 이동한 작업은 새 ID를 받습니다." : ""))
     )
       return;
     void transition(async () => {

@@ -1,10 +1,12 @@
+from collections import defaultdict
 import json
 from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from categories import Swap, category, category_routes, issue
+from categories import (Codes, Swap, category, category_routes, code_history,
+                        display_code, issue, number_key, reserve)
 
 
 def migrate_tasks(db):
@@ -113,7 +115,7 @@ def check_project(db, project):
         raise HTTPException(404, "활성 프로젝트를 찾을 수 없습니다.")
 
 
-def changes_for(db, old, request, stamp):
+def changes_for(db, old, request, stamp, codes=None):
     action = request.action
     if action == "restore" and old["deleted_at"]:
         return {"deleted_at": None}
@@ -132,9 +134,19 @@ def changes_for(db, old, request, stamp):
     fields = request.fields.model_dump()
     if not fields["title"].strip():
         raise HTTPException(422, "제목을 입력하세요.")
-    if fields["code"] != old["code"]:
-        raise HTTPException(422, "발급된 작업 ID는 변경할 수 없습니다.")
-    category(db, old["project_id"], fields["category_id"])
+    pid = old["project_id"]
+    group = category(db, pid, fields["category_id"])
+    moving = old["category_id"] != group["id"]
+    if moving or fields["code"] != old["code"]:
+        codes = codes or Codes(db, pid)
+        if moving:
+            if fields["code"] != old["code"]:
+                raise HTTPException(422, "작업 ID를 먼저 저장한 후 카테고리를 변경하세요.")
+            fields["code"] = codes.allocate(group["code"])
+        else:
+            fields["code"] = codes.manual(old, group["code"], fields["code"])
+        codes.add(old["id"], fields["code"])
+        reserve(db, pid, fields["code"])
     diff = {k: v for k, v in fields.items() if v != old[k]}
     if "status" in diff:
         if diff["status"] == "진행 중" and not old["started_at"]:
@@ -146,7 +158,48 @@ def changes_for(db, old, request, stamp):
     return diff
 
 
-def task_router(database, now):
+class Cleanup(BaseModel):
+    # Exact approved proposals, including the revision seen by the user.
+    selected: dict[str, tuple[int, str, str]]
+
+
+def ordered_tasks(db, pid):
+    return db.execute(
+        """SELECT t.*, c.code AS prefix FROM tasks t JOIN categories c ON t.category_id=c.id
+           WHERE t.project_id=? ORDER BY c.position,t.position,t.id""", (pid,)
+    )
+
+
+def cleanup_plan(db, pid):
+    codes = Codes(db, pid)
+    rows = []
+    for task in ordered_tasks(db, pid):
+        tid, old, prefix = task["id"], task["code"], task["prefix"]
+        key = number_key(old.strip())
+        original = (tid, old) in codes.originals
+        target = None
+        if not key or len(key[1]) > 18 or key[1] == "0":
+            reason = "외부 또는 비표준 ID 유지"
+        elif codes.owners[key] - {tid}:
+            reason = "충돌 · 같은 번호를 사용하는 다른 작업 또는 이력"
+        elif key[0] == prefix and old == display_code(prefix, int(key[1])):
+            continue
+        elif task["deleted_at"] or task["archived_at"]:
+            reason = "휴지통 또는 보관함 · 복원 후 정리"
+        elif original:
+            reason = "Markdown 원본 ID 유지"
+        elif key[0] != prefix:
+            reason = "카테고리 불일치"
+            target = codes.allocate(prefix)
+        else:
+            reason = "형식 통일"
+            target = display_code(prefix, int(key[1]))
+        rows.append(dict(id=tid, title=task["title"], prefix=prefix, old=old,
+                         target=target, reason=reason, revision=task["revision"]))
+    return rows
+
+
+def task_router(database, now, backups=None):
     router = APIRouter(prefix="/api/projects/{project}/tasks")
     category_routes(router, database, check_project)
 
@@ -186,8 +239,11 @@ def task_router(database, now):
     def tasks(project: UUID):
         with database() as db:
             check_project(db, str(project))
+            previous = defaultdict(set)
+            for tid, code in code_history(db, str(project)):
+                previous[tid].add(code)
             return [
-                dict(r)
+                dict(r, previous_codes=sorted(previous[r["id"]] - {r["code"]}))
                 for r in db.execute(
                     "SELECT * FROM tasks WHERE project_id=? ORDER BY position,id",
                     (str(project),),
@@ -237,9 +293,43 @@ def task_router(database, now):
         pid = str(project)
         with database() as db:
             check_project(db, pid)
-            return [apply(db, pid, str(row.id), row) for row in data]
+            rank = {t["id"]: i for i, t in enumerate(ordered_tasks(db, pid))}
+            codes = Codes(db, pid)
+            ordered = sorted(data, key=lambda r: rank.get(str(r.id), -1))
+            return [apply(db, pid, str(row.id), row, codes=codes) for row in ordered]
 
-    def apply(db, pid, tid, request, position=None):
+    @router.get("/cleanup")
+    def preview_codes(project: UUID):
+        with database() as db:
+            check_project(db, str(project))
+            return cleanup_plan(db, str(project))
+
+    @router.post("/cleanup")
+    def clean_codes(project: UUID, data: Cleanup):
+        pid = str(project)
+        if not data.selected or backups is None:
+            raise HTTPException(422, "변경 대상을 선택하세요.")
+        with backups.lock, backups.sync.exclusive(), database() as db:
+            check_project(db, pid)
+            plan = {r["id"]: (r["revision"], r["old"], r["target"])
+                    for r in cleanup_plan(db, pid) if r["target"]}
+            if any(plan.get(k) != v for k, v in data.selected.items()):
+                raise HTTPException(409, "목록이 변경되었습니다. 미리보기를 다시 여세요.")
+            try:
+                path, _ = backups.create("safety")
+            except Exception as exc:
+                raise HTTPException(409, "안전 백업 실패로 ID 정리를 중단했습니다.") from exc
+            codes = Codes(db, pid)
+            result = []
+            for tid, (revision, _, code) in data.selected.items():
+                task = find(db, pid, tid)
+                fields = {k: task[k] for k in Fields.model_fields}
+                fields["code"] = code
+                req = Update(revision=revision, event=uuid4(), action="edit", fields=Fields(**fields))
+                result.append(apply(db, pid, tid, req, codes=codes))
+            return {"tasks": result, "backup": path.name}
+
+    def apply(db, pid, tid, request, position=None, codes=None):
         old = find(db, pid, tid)
         if request.revision != old["revision"]:
             # A response may have been lost after the transaction committed.
@@ -252,7 +342,7 @@ def task_router(database, now):
                 409, "다른 화면에서 변경했습니다. 입력을 복사한 뒤 새로고침하세요."
             )
         stamp = now()
-        diff = changes_for(db, old, request, stamp)
+        diff = changes_for(db, old, request, stamp, codes)
         if position is not None and position != old["position"]:
             diff["position"] = position
         if not diff:

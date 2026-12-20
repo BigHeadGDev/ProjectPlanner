@@ -1,3 +1,4 @@
+from collections import defaultdict
 import json
 import re
 from uuid import UUID, uuid4
@@ -69,13 +70,8 @@ def reserve_existing(db, pid):
     # Account for old task codes even when their prefix is registered later.
     for (code,) in db.execute("SELECT code FROM tasks WHERE project_id=?", (pid,)):
         reserve(db, pid, code)
-    for (changes,) in db.execute(
-        "SELECT changes FROM task_events WHERE project_id=? AND changes LIKE '%\"code\"%'",
-        (pid,),
-    ):
-        for value in json.loads(changes).get("code", []):
-            if value:
-                reserve(db, pid, value)
+    for _, code in code_history(db, pid):
+        reserve(db, pid, code)
 
 
 def number_key(code):
@@ -102,17 +98,73 @@ def category(db, pid, key):
     return dict(row)
 
 
+def display_code(prefix, number):
+    if number > 999_999_999_999_999_999:
+        raise HTTPException(422, "발급 가능한 번호 범위를 초과했습니다.")
+    return f"{prefix}{number:02d}"
+
+
+def code_history(db, pid):
+    for tid, changes in db.execute(
+        """SELECT task_id,changes FROM task_events
+           WHERE project_id=? AND changes LIKE '%"code"%'""", (pid,)
+    ):
+        for value in json.loads(changes).get("code", []):
+            if value:
+                yield tid, value
+
+
+class Codes:
+    """Project-wide reservations, including removed IDs and Markdown aliases."""
+
+    def __init__(self, db, pid):
+        self.owners = defaultdict(set)
+        self.originals = set()
+        self.next = dict(db.execute(
+            "SELECT code,next_number FROM categories WHERE project_id=?", (pid,)
+        ))
+        for tid, code in db.execute("SELECT id,code FROM tasks WHERE project_id=?", (pid,)):
+            self.add(tid, code)
+        for tid, code in code_history(db, pid):
+            self.add(tid, code)
+        for tid, code in db.execute(
+            "SELECT task_id,source_code FROM import_items WHERE project_id=? AND task_id IS NOT NULL AND source_code IS NOT NULL",
+            (pid,),
+        ):
+            self.originals.add((tid, code))
+            self.add(tid, code)
+
+    def add(self, tid, code):
+        key = number_key(code.strip())
+        if key:
+            self.owners[key].add(tid)
+            prefix, digits = key
+            if len(digits) <= 18:
+                self.next[prefix] = max(self.next.get(prefix, 1), int(digits) + 1)
+
+    def allocate(self, prefix):
+        number = self.next[prefix]
+        self.next[prefix] += 1
+        return display_code(prefix, number)
+
+    def manual(self, task, prefix, value):
+        key = number_key(value.strip())
+        if not key or len(key[1]) > 18 or key[1] == "0":
+            raise HTTPException(422, "영문 코드와 양의 정수(최대 18자리)를 입력하세요. 예: AA01")
+        if key[0] != prefix:
+            raise HTTPException(422, f"현재 카테고리의 접두사 {prefix}를 사용하세요.")
+        if self.owners[key] - {task["id"]} or (
+            self.owners[key] and number_key(task["code"].strip()) != key
+        ):
+            raise HTTPException(422, "이미 사용 중이거나 과거에 예약된 작업 ID입니다.")
+        return display_code(prefix, int(key[1]))
+
+
 def issue(db, pid, key):
-    group = category(db, pid, key)
-    number = group["next_number"]
-    while True:
-        code = f"{group['code']}-{number:02d}"
-        number += 1
-        if not db.execute(
-            "SELECT 1 FROM tasks WHERE project_id=? AND code=?", (pid, code)
-        ).fetchone():
-            db.execute("UPDATE categories SET next_number=? WHERE id=?", (number, key))
-            return code
+    prefix = category(db, pid, key)["code"]
+    code = Codes(db, pid).allocate(prefix)
+    reserve(db, pid, code)
+    return code
 
 
 class Rename(BaseModel):

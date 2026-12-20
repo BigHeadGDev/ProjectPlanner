@@ -211,12 +211,12 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             "A-02",
             "UX_007",
             "legacy.v1",
-            "A-10",
-            "A-11",
+            "A10",
+            "A11",
             "A-09",
             "UX-08",
-            "UX-09",
-            "UX-10",
+            "UX09",
+            "UX10",
             "BE-01",
             "BE-02",
         ]
@@ -317,7 +317,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
                 "title": "새 작업",
             },
         ).json()
-        assert next_task["code"] == "A-12"
+        assert next_task["code"] == "A12"
         before = snapshot()
         assert post("imports/apply", doc).status == 409 and before == snapshot()
         doc, rows = prepare("## [A] 기획\n- [ ] A99 추가 작업\n- [ ] 중단 지점")
@@ -340,7 +340,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             columns=columns,
             choices={"0": {"group": "UX", "status": "확인 필요", "kind": "후보"}},
         )
-        assert rows[1]["code"] == "A-99" and rows[0]["group"] == "UX"
+        assert rows[1]["code"] == "A99" and rows[0]["group"] == "UX"
         assert post("imports/apply", doc).ok
         _, rows = prepare(custom)
         assert len(rows) == 2 and all(r["type"] == "변경 없음" for r in rows)

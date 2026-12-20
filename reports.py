@@ -181,12 +181,20 @@ def reports(db, pid, records, include=False):
             f"{title}\n\n프로젝트 UUID: {pid}\n\n월별 이력은 기록 시각(UTC) 기준입니다. 자동 생성 파일은 읽기 전용으로 사용하세요.\n"
         )
         months = defaultdict(list)
+        # Keep past JSONL entries stable when the current display ID changes.
+        event_codes = {}
+        for row in sorted(events, key=lambda r: r["sequence"], reverse=True):
+            tid = row["task_id"]
+            event_codes[row["id"]] = codes[tid]
+            before = json.loads(row["changes"]).get("code", [None])[0]
+            if before:
+                codes[tid] = before
         for row in events:
             event = dict(row)
             event["changes"] = json.loads(event["changes"])
             event.update(
                 schema_version=1,
-                code=codes[event["task_id"]],
+                code=event_codes[event["id"]],
                 source={
                     "가져오기": "import",
                     "로컬 사용자": "user",

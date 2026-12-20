@@ -181,7 +181,7 @@ backups = Backups(ROOT, database, sync, upgrade)
 app.include_router(routes(backups))
 app.include_router(decisions.router(database, now))
 app.include_router(sync.router)
-app.include_router(task_router(database, now))
+app.include_router(task_router(database, now, backups))
 app.include_router(import_router(database, now))
 
 

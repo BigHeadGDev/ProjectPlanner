@@ -119,7 +119,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         row(titles[1]).click()
         field("상태").select_option("검토 중")
         row(titles[0]).click()
-        expect(field("작업 ID")).to_have_value("UI-01")
+        expect(field("작업 ID")).to_have_value("UI01")
         page.get_by_text("추가 설정",exact=True).click()
         field("설명").fill(
             "첫 화면에서 대표 작업과 소개를 한눈에 볼 수 있도록 구성한다."
@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         field("상태").select_option("진행 중")
         saved()
         first = get()[0]
-        assert first["started_at"] and first["code"] == "UI-01"
+        assert first["started_at"] and first["code"] == "UI01"
         field("메모").press_sequentially("draft")
         field("메모").fill("이미지 비율은 시안 검토 후 확정")
         row(titles[2]).click()

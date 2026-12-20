@@ -26,6 +26,7 @@ type Fields = Record<Field, string>;
 export type Task = Fields &
   Record<keyof typeof dates, string | null> & {
     id: string;
+    previous_codes?: string[];
     revision: number;
     position: number;
     parent_id: string | null;
@@ -108,6 +109,21 @@ export function useEditor(url: string, update: (t: Task) => void) {
           revision: task.revision,
           action: "edit",
         });
+        // A move or normalization may change the code while later edits wait.
+        if (item.fields.code !== result.code) {
+          const draft = latest.current;
+          if (draft && draft !== item.fields && draft.code === item.fields.code) {
+            latest.current = { ...draft, code: result.code };
+            render(latest.current);
+          }
+          for (const pending of queue.current.slice(1)) {
+            if (pending.fields.code === item.fields.code) {
+              pending.fields = pending.fields === draft
+                ? latest.current!
+                : { ...pending.fields, code: result.code };
+            }
+          }
+        }
         saved.current = result;
         update(result);
         queue.current.shift();
@@ -149,7 +165,7 @@ export function useEditor(url: string, update: (t: Task) => void) {
     status("저장 대기");
     fail("");
     if (immediate) void flush();
-    else timer.current = window.setTimeout(flush, 550);
+    else if (key !== "code") timer.current = window.setTimeout(flush, 550);
   }
   return { draft, select, edit, flush, message, error, saved };
 }

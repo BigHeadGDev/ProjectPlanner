@@ -11,7 +11,7 @@ from uuid import UUID, uuid5, uuid4
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from categories import fallback_code, number_key, reserve_existing, reserve
+from categories import fallback_code, number_key, reserve_existing, reserve, display_code, code_history
 from markdown_tasks import parse, section
 from tasks import find, record, check_project
 
@@ -164,13 +164,8 @@ def plan(db, doc):
 
     for t in tasks.values():
         account(t["code"], t["id"])
-    for (changes,) in db.execute(
-        "SELECT changes FROM task_events WHERE project_id=? AND changes LIKE '%\"code\"%'",
-        (pid,),
-    ):
-        for value in json.loads(changes).get("code", []):
-            if value:
-                account(value)
+    for tid, value in code_history(db, pid):
+        account(value, tid)
     for h in db.execute(
         """SELECT i.*,b.digest FROM import_items i JOIN imports b ON b.id=i.batch
                           WHERE i.project_id=? AND i.task_id IS NOT NULL ORDER BY b.rowid""",
@@ -281,6 +276,8 @@ def plan(db, doc):
             or (old and code and old["code"] != code)
         ):
             reasons.append("기존 작업과 대조 필요")
+        if not old and code and aliases.get(pair or code):
+            reasons.append("이미 발급된 번호 · 기존 작업에 연결하거나 제외하세요")
         if code in codes and codes[code] != old:
             reasons.append("같은 ID 사용 중")
         if old:
@@ -302,7 +299,7 @@ def plan(db, doc):
             confirmed[i] = previous["fields"]
         group = (
             choice.group.strip().upper()
-            or previous.get("group")
+            or (by_id[old["category_id"]] if previous else None)
             or (
                 by_id[old["category_id"]] if old and not raw.get("category") else prefix
             )
@@ -366,15 +363,15 @@ def plan(db, doc):
                     and not doc.choices.get(str(row["index"]), Choice()).link
                 ):
                     row["reasons"].append("문서 내 중복 후보")
-            counts = Counter(r["code"] for r in bucket if r["code"])
+            counts = Counter(number_key(r["code"]) or r["code"] for r in bucket if r["code"])
             for row in bucket:
-                if counts[row["code"]] > 1:
+                if counts[number_key(row["code"]) or row["code"]] > 1:
                     row["reasons"].append("동일 ID 중복")
     for bucket in linked.values():
         if len(bucket) > 1:
             for row in bucket:
                 row["reasons"].append("연결 대상 중복")
-    parent_codes = {r["code"]: r["index"] for r in rows if r["code"]}
+    parent_codes = {r["raw"].get("code") or r["code"]: r["index"] for r in rows if r["code"]}
     for row in rows:
         if row["raw"].get("parent_code") in parent_codes:
             row["parent"] = parent_codes[row["raw"]["parent_code"]]
@@ -414,9 +411,12 @@ def plan(db, doc):
     # Allocate only after every accepted explicit prefix has been reserved.
     for row in rows:
         group = row["group"]
-        if not row["code"] and row["type"] == "신규":
+        moving = row["type"] == "변경" and "category_id" in row["diff"]
+        if moving or (not row["code"] and row["type"] == "신규"):
             number = numbers.get(group, 1)
-            row["code"] = f"{group}-{number:02d}"
+            if moving:
+                row["diff"]["code"] = [row["code"], display_code(group, number)]
+            row["code"] = display_code(group, number)
             numbers[group] = number + 1
     return dict(
         rows=rows,

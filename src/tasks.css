@@ -557,3 +557,14 @@ header span,
 }
 main header {overflow-x:auto;white-space:nowrap}
 main header button {flex:none}
+
+.tasks nav { flex-wrap: wrap; }
+.codeHint, .codeCleanup { font-size: 13px; }
+.codeHint { color: var(--muted); line-height: 1.5; }
+dialog.codeCleanup { overflow: auto; max-height: 92dvh; width: min(820px, 94vw); overflow-wrap: anywhere; }
+.codeCleanup label { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.codeCleanup input { width: auto; }
+.codeList { max-height: 48dvh; overflow: auto; }
+.codeList label { display: grid; grid-template-columns: auto 2fr 1.5fr 2fr; border-top: 1px solid var(--line); padding-top: 10px; }
+.codeList span:last-child { color: var(--muted); }
+.tasks nav .codeCleanup .primary { background: var(--brand); color: var(--on-brand); padding: 8px 12px; border-radius: 6px; }
