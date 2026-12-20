@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
 
 import decisions
+from updates import Updates
 from backups import Backups
 from categories import migrate_categories
 from data_api import routes
@@ -25,7 +26,7 @@ from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
 from tasks import migrate_tasks, task_router
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
 URL = f"http://{HOST}:{PORT}"
@@ -178,6 +179,7 @@ def now():
 
 sync = Sync(ROOT, database, now)
 backups = Backups(ROOT, database, sync, upgrade)
+app.include_router(Updates(ROOT, VERSION).router)
 app.include_router(routes(backups))
 app.include_router(decisions.router(database, now))
 app.include_router(sync.router)

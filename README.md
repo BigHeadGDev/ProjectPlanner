@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases/latest">Windows x64 최신 버전 다운로드</a> ·
+  <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases/latest">Windows x64 최신 버전 다운로드 · 설치형 권장</a> ·
   <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases">GitHub Releases</a> ·
   <a href="#빠른-시작">빠른 시작</a> ·
   <a href="docs/USER_GUIDE.md">사용자 가이드</a> ·
@@ -38,18 +38,26 @@ Project Planner는 여러 프로젝트의 작업과 의사결정을 내 PC에 �
 
 ## 배포 안내
 
-[최신 릴리스 노트](https://github.com/BigHeadGDev/ProjectPlanner/releases/latest)에서 설치 안내와 실행용 ZIP의 SHA-256을 확인하세요.
+[최신 릴리스 노트](https://github.com/BigHeadGDev/ProjectPlanner/releases/latest)에서 설치 안내와 배포 파일의 SHA-256을 확인하세요.
+
+| 다운로드 | 사용 방법 |
+| --- | --- |
+| **Setup EXE · 권장** | 시작 메뉴에 등록하고 다음 버전도 같은 위치에 설치합니다. |
+| Portable ZIP | 설치 없이 사용할 때 선택합니다. 폴더 전체를 함께 옮기세요. 사용자 데이터는 설치형과 같은 PC 계정의 데이터 폴더에 남습니다. |
+| SHA256SUMS.txt | 내려받은 EXE 또는 ZIP의 SHA-256을 비교하는 파일입니다. |
+
+코드 서명이 없어 Windows에서 경고할 수 있습니다. [파일 확인 방법](docs/USER_GUIDE.md#다운로드한-파일-확인)에 따라 공식 출처와 해시를 확인하세요. 설치형을 제거해도 `%LOCALAPPDATA%\ProjectPlanner`의 사용자 데이터는 보존됩니다.
 
 GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하려면 [개발 환경 설치](docs/DEVELOPMENT.md)를 참고하세요.
 
 ## 빠른 시작
 
-아래는 실행용 ZIP을 받은 뒤의 절차입니다. Windows 10·11 x64에서 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)과 [Visual C++ v14 재배포 패키지(x64)](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist/)가 필요합니다.
+Windows 10·11 x64에서 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)과 [Visual C++ v14 재배포 패키지(x64)](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist/)가 필요합니다.
 배포본은 Python이나 Node.js를 따로 설치하지 않아도 됩니다.
 
-1. [최신 Release](https://github.com/BigHeadGDev/ProjectPlanner/releases/latest)의 **Assets**에서 `ProjectPlanner-v버전-Windows-x64.zip`을 다운로드합니다.
-2. ZIP을 **모두 압축 풀기**로 풀고 `ProjectPlanner` 폴더를 엽니다.
-3. `_internal` 폴더를 그대로 둔 채 옆의 **ProjectPlanner.exe**를 실행합니다.
+1. [최신 Release](https://github.com/BigHeadGDev/ProjectPlanner/releases/latest)의 **Assets**를 확인합니다. v1.4.0부터 **설치형**을 권장합니다. 이전 릴리스에는 ZIP만 있습니다.
+2. 설치 파일을 실행하고 설치 폴더를 선택합니다. 기본 위치는 `%LOCALAPPDATA%\Programs\ProjectPlanner`입니다. 포터블 ZIP을 선택했다면 [파일 확인](docs/USER_GUIDE.md#다운로드한-파일-확인) 후 **모두 압축 풀기**를 사용합니다.
+3. 시작 메뉴에서 **Project Planner**를 엽니다. 포터블은 `_internal` 옆의 **ProjectPlanner.exe**를 실행합니다.
 4. **새 프로젝트**로 시작하거나 **Markdown 가져오기**에서 기존 계획서를 선택합니다.
 5. **카테고리 추가**에서 이름과 영문 코드를 정한 뒤 **작업 추가**에 제목을 입력하고 Enter를 누릅니다.
 6. 체크박스를 누르면 미시작 → 진행 중 → 완료 → 미시작 순으로 바뀝니다.
@@ -59,8 +67,10 @@ GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하�
 ## 기존 버전에서 업데이트하기
 
 1. **지금 전체 백업**으로 사본을 만들고 트레이에서 **종료**합니다.
-2. 새 ZIP을 별도 폴더에 모두 풀고 새 `ProjectPlanner.exe`를 실행합니다. 같은 Windows 계정에서 기존 데이터 폴더를 그대로 사용하므로 초기화나 다시 가져오기가 필요 없습니다.
+2. 설치형은 제거 없이 새 설치 파일을 실행합니다. 포터블에서 전환할 때는 기존 실행 폴더와 다른 빈 경로를 사용하세요. 포터블을 유지하려면 새 ZIP을 별도 폴더에 풉니다. 같은 Windows 계정에서 기존 데이터 폴더를 그대로 사용하므로 초기화나 다시 가져오기가 필요 없습니다.
 3. **업데이트만으로 기존 작업 ID는 변경되지 않습니다.** 정리가 필요하면 일반 작업 목록에서 **ID 정리**를 열고 변경 전후 값을 확인하세요. 제외할 작업의 체크를 풀고 **백업 후 적용**을 승인하면 안전 백업 후 선택한 ID만 변경됩니다.
+
+v1.4.0에서는 상단 버전 버튼으로 [업데이트 확인](docs/USER_GUIDE.md#업데이트-확인)을 열 수 있습니다. 자동 확인은 기본으로 꺼져 있습니다.
 
 v1.3.0부터 새 작업은 `A01`처럼 발급되며 카테고리를 이동하면 목적지의 다음 번호를 받습니다. [작업 관리 안내](docs/USER_GUIDE.md#작업-관리)에서 직접 수정과 예외 항목을 확인하세요.
 

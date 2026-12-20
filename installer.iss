@@ -1,0 +1,140 @@
+﻿#define Product "Project Planner"
+#define Key "BigHeadGDev.ProjectPlanner"
+[Setup]
+AppId={#Key}
+AppName={#Product}
+AppVersion={#Version}
+AppPublisher=BigHeadGDev
+AppPublisherURL=https://github.com/BigHeadGDev/ProjectPlanner
+AppUpdatesURL=https://github.com/BigHeadGDev/ProjectPlanner/releases/latest
+DefaultDirName={localappdata}\Programs\ProjectPlanner
+DefaultGroupName={#Product}
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+UsePreviousAppDir=yes
+DisableDirPage=auto
+DisableProgramGroupPage=yes
+DisableWelcomePage=no
+WizardStyle=modern
+OutputDir={#Candidate}
+OutputBaseFilename=ProjectPlanner-Setup-v{#Version}
+SetupIconFile=assets\Planner-Mixed.ico
+UninstallDisplayIcon={app}\ProjectPlanner.exe
+VersionInfoVersion={#Version}.0
+Compression=lzma2
+SolidCompression=yes
+CloseApplications=no
+RestartApplications=no
+AppMutex=ProjectPlanner.Desktop.Running
+SetupMutex=BigHeadGDev.ProjectPlanner.Setup
+[Languages]
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+[Messages]
+SetupAppRunningError=Project Planner가 실행 중입니다. 작업을 저장하고 트레이의 PP 아이콘을 우클릭해 종료한 뒤 다시 시도하세요.%n창을 닫기만 하면 트레이에 남습니다.
+[Tasks]
+Name: desktopicon; Description: "바탕 화면에 바로가기 만들기"; Flags: unchecked
+[Files]
+Source: "{#Candidate}\ProjectPlanner\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
+Source: "{#Candidate}\owned.sha256"; DestDir: "{app}"; Flags: ignoreversion
+[Icons]
+Name: "{group}\Project Planner"; Filename: "{app}\ProjectPlanner.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\Project Planner"; Filename: "{app}\ProjectPlanner.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Code]
+const
+  RegKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Key}_is1';
+var
+  OldFiles: TArrayOfString;
+
+function InitializeSetup(): Boolean;
+var
+  Prev: String;
+  A, B: Int64;
+begin
+  Result := True;
+  if RegQueryStringValue(HKCU, RegKey, 'DisplayVersion', Prev) then begin
+    Result := StrToVersion(Prev, A) and StrToVersion('{#Version}', B) and (ComparePackedVersion(A, B) <= 0);
+    if not Result then
+      SuppressibleMsgBox('설치된 버전(' + Prev + ')을 확인하세요. 이전 버전으로 덮어쓸 수 없습니다.', mbError, MB_OK, IDOK);
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Prev, Dir, Data: String;
+  Find: TFindRec;
+begin
+  Dir := AddBackslash(ExpandFileName(ExpandConstant('{app}')));
+  Data := ExpandConstant('{localappdata}\ProjectPlanner\');
+  if (Pos(Lowercase(Data), Lowercase(Dir)) = 1) or (Pos(Lowercase(Dir), Lowercase(Data)) = 1) then begin
+    Result := '사용자 데이터 폴더와 분리된 경로를 선택하세요.';
+    Exit;
+  end;
+  if RegQueryStringValue(HKCU, RegKey, 'InstallLocation', Prev) then begin
+    if CompareText(AddBackslash(Prev), Dir) <> 0 then begin
+      Result := '기존 설치 경로에서만 업데이트할 수 있습니다.';
+      Exit;
+    end;
+    LoadStringsFromFile(Dir + 'owned.sha256', OldFiles);
+  end else if FindFirst(Dir + '*', Find) then begin
+    try
+      repeat
+        if (Find.Name <> '.') and (Find.Name <> '..') then begin
+          Result := '처음 설치할 때는 기존 포터블 폴더 대신 빈 폴더를 선택하세요.';
+          Exit;
+        end;
+      until not FindNext(Find);
+    finally
+      FindClose(Find);
+    end;
+  end;
+end;
+
+function GetFileAttributes(Name: String): LongWord;
+  external 'GetFileAttributesW@kernel32.dll stdcall';
+
+function SafeManagedPath(Rel: String): Boolean;
+var
+  Path: String;
+begin
+  Result := False;
+  if (Pos('_internal\', Rel) <> 1) and (Pos('licenses\', Rel) <> 1) then Exit;
+  if (Pos('..', Rel) > 0) or (Pos(':', Rel) > 0) or (Pos('/', Rel) > 0) then Exit;
+  Path := ExpandConstant('{app}\') + Rel;
+  while Length(Path) > Length(ExpandConstant('{app}')) do begin
+    if (GetFileAttributes(Path) and $400) <> 0 then Exit;
+    Path := ExtractFileDir(Path);
+  end;
+  Result := True;
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+var
+  Current: TStringList;
+  I: Integer;
+  Rel, Path: String;
+begin
+  if (Step <> ssPostInstall) or (GetArrayLength(OldFiles) = 0) then Exit;
+  Current := TStringList.Create;
+  try
+    Current.LoadFromFile(ExpandConstant('{app}\owned.sha256'));
+    for I := 0 to Current.Count - 1 do
+      Current[I] := Copy(Current[I], 67, MaxInt);
+    for I := 0 to GetArrayLength(OldFiles) - 1 do begin
+      Rel := Copy(OldFiles[I], 67, MaxInt);
+      if (Current.IndexOf(Rel) < 0) and SafeManagedPath(Rel) then begin
+        Path := ExpandConstant('{app}\') + Rel;
+        try
+          if FileExists(Path) and (CompareText(GetSHA256OfFile(Path), Copy(OldFiles[I], 1, 64)) = 0) then
+            DeleteFile(Path);
+        except
+          Log('Preserving unreadable previous file: ' + Rel);
+        end;
+      end;
+    end;
+  finally
+    Current.Free;
+  end;
+end;

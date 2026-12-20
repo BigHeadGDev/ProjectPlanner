@@ -30,6 +30,7 @@ import { Tasks, type Navigator } from "./Tasks";
 import { ImportDialog } from "./Import";
 
 import "./theme.css";
+import { Updates } from "./Updates";
 type Project = {
   opened: number | null;
   deleted_at: string | null;
@@ -465,7 +466,7 @@ function App() {
               leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
             />
           )}
-          <span title="프로그램 버전">v1.3.0</span>
+          <Updates />
           <Recovery
             leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
           />

@@ -6,6 +6,7 @@ import multiprocessing
 import os
 from pathlib import Path
 import socket
+import sys
 
 import threading
 import time
@@ -37,14 +38,59 @@ def activate_or_claim(instance):
     return event
 
 
-def run_window(p, event):
-    import webview
-    from webview.platforms import winforms
+def internet_mark(path):
+    try:
+        with open(str(path) + ":Zone.Identifier", "rb") as stream:
+            lines = stream.read(8192).decode("utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        return False
+    for line in lines:
+        key, _, value = line.partition("=")
+        if key.strip().lower() == "zoneid":
+            return value.strip() in ("3", "4")
+    return False
+
+
+def prepare_window():
+    # Check packaged files before importing planner or opening any user data.
+    managed = [
+        BASE / "pythonnet/runtime/Python.Runtime.dll",
+        BASE / "webview/lib/Microsoft.Web.WebView2.Core.dll",
+        BASE / "webview/lib/Microsoft.Web.WebView2.WinForms.dll",
+    ]
+    packaged = getattr(sys, "frozen", False)
+    if packaged:
+        for path in [BASE / "dist/index.html", *managed, BASE / "assets/Planner-Mixed.ico",
+                     BASE / "assets/Planner-C4.ico", BASE / "clr_loader/ffi/dlls/amd64/ClrLoader.dll"]:
+            if not path.is_file():
+                raise RuntimeError(
+                    f"설치 파일 누락: _internal/{path.relative_to(BASE).as_posix()}\n"
+                    "공식 Windows ZIP 전체를 새 폴더에 풀어 실행하세요. 기존 데이터는 유지하세요."
+                )
+    try:
+        import webview
+        from webview.platforms import winforms
+    except Exception as exc:
+        marked = [p.name for p in managed if packaged and internet_mark(p)]
+        if marked:
+            raise RuntimeError(
+                "Windows 인터넷 출처 표시가 있는 DLL을 확인했습니다.\n"
+                + ", ".join(marked) + "\n\n"
+                "공식 GitHub Release의 SHA-256과 원본 ZIP 해시가 일치하고 출처를 신뢰할 때만 "
+                "ZIP 속성 → 일반 → 차단 해제 → 적용 후 새 폴더에 모두 압축 풀기 하세요.\n"
+                "출처가 불분명하거나 조직 정책으로 차단된 경우 실행하지 마세요.\n\n"
+                f"기술 정보: {exc}"
+            ) from exc
+        raise
 
     if not winforms.is_chromium:
         raise RuntimeError(
             "Microsoft Edge WebView2 Runtime을 설치한 뒤 다시 실행하세요."
         )
+    return webview
+
+
+def run_window(p, event, webview):
     from System.Drawing import Icon, Rectangle
     from System.Windows.Forms import (
         Screen,
@@ -252,6 +298,11 @@ def run_window(p, event):
 
 
 def main():
+    # Keep this handle alive for the process lifetime, including tray mode.
+    kernel.CreateMutexW.restype = ct.c_void_p
+    if not kernel.CreateMutexW(None, False, "ProjectPlanner.Desktop.Running"):
+        raise ct.WinError(ct.get_last_error())
+    webview = prepare_window()
     import planner as p
 
     event = activate_or_claim(p.INSTANCE)
@@ -281,7 +332,7 @@ def main():
         try:
             if not p.ready(own=True):
                 raise RuntimeError("로컬 서버를 시작하지 못했습니다.")
-            run_window(p, event)
+            run_window(p, event, webview)
         finally:
             server.should_exit = True
             thread.join()

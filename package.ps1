@@ -18,6 +18,7 @@ $output = Join-Path $release $Candidate
 $exe = Join-Path $output "ProjectPlanner\ProjectPlanner.exe"
 if (!(Test-Path -LiteralPath $output)) {
     if ($Promote) { throw "Build and check candidate before promotion" }
+    $compiler = if ($env:ISCC) { $env:ISCC } else { (Get-Command ISCC.exe -ErrorAction Stop).Source }
     $python = ".desktop\Scripts\python.exe"
     if (!$UseInstalled) {
         Invoke-BuildStep uv @("venv","--allow-existing","--python","3.12.16",".desktop")
@@ -36,6 +37,13 @@ if (!(Test-Path -LiteralPath $output)) {
     }
     if (!(Test-Path -LiteralPath $exe)) { throw "Missing executable" }
     Invoke-BuildStep $python @("-I","-B","package_release.py",$output,$version)
+    Invoke-BuildStep $compiler @("/Qp","/DVersion=$version","/DCandidate=$output","installer.iss")
+    if (!(Test-Path -LiteralPath (Join-Path $output "ProjectPlanner-Setup-v$version.exe"))) { throw "Missing installer" }
+    $checksums = foreach ($file in @("ProjectPlanner-Setup-v$version.exe","ProjectPlanner-Portable-v$version.zip")) {
+        $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $output $file)).Hash.ToLowerInvariant()
+        "$hash  $file"
+    }
+    Set-Content -LiteralPath (Join-Path $output "SHA256SUMS.txt") -Value $checksums -Encoding ascii
     Set-Content -LiteralPath (Join-Path $output "VERSION") -Value $version
     Write-Output "Check $exe then run .\package.ps1 -Promote -Candidate $Candidate"
     return
