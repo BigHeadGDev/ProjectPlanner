@@ -465,7 +465,7 @@ function App() {
               leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
             />
           )}
-          <span title="프로그램 버전">v1.2.0</span>
+          <span title="프로그램 버전">v1.3.0</span>
           <Recovery
             leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
           />

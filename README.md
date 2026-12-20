@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases/download/v1.2.0/ProjectPlanner-v1.2.0-Windows-x64.zip">Windows x64 최신 버전 다운로드 (v1.2.0)</a> ·
+  <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases/latest">Windows x64 최신 버전 다운로드</a> ·
   <a href="https://github.com/BigHeadGDev/ProjectPlanner/releases">GitHub Releases</a> ·
   <a href="#빠른-시작">빠른 시작</a> ·
   <a href="docs/USER_GUIDE.md">사용자 가이드</a> ·
@@ -38,7 +38,7 @@ Project Planner는 여러 프로젝트의 작업과 의사결정을 내 PC에 �
 
 ## 배포 안내
 
-[v1.2.0 릴리스 노트](https://github.com/BigHeadGDev/ProjectPlanner/releases/tag/v1.2.0)에서 설치 안내와 실행용 ZIP의 SHA-256을 확인하세요.
+[최신 릴리스 노트](https://github.com/BigHeadGDev/ProjectPlanner/releases/latest)에서 설치 안내와 실행용 ZIP의 SHA-256을 확인하세요.
 
 GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하려면 [개발 환경 설치](docs/DEVELOPMENT.md)를 참고하세요.
 
@@ -47,7 +47,7 @@ GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하�
 아래는 실행용 ZIP을 받은 뒤의 절차입니다. Windows 10·11 x64에서 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)과 [Visual C++ v14 재배포 패키지(x64)](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist/)가 필요합니다.
 배포본은 Python이나 Node.js를 따로 설치하지 않아도 됩니다.
 
-1. [ProjectPlanner-v1.2.0-Windows-x64.zip](https://github.com/BigHeadGDev/ProjectPlanner/releases/download/v1.2.0/ProjectPlanner-v1.2.0-Windows-x64.zip)을 다운로드합니다.
+1. [최신 Release](https://github.com/BigHeadGDev/ProjectPlanner/releases/latest)의 **Assets**에서 `ProjectPlanner-v버전-Windows-x64.zip`을 다운로드합니다.
 2. ZIP을 **모두 압축 풀기**로 풀고 `ProjectPlanner` 폴더를 엽니다.
 3. `_internal` 폴더를 그대로 둔 채 옆의 **ProjectPlanner.exe**를 실행합니다.
 4. **새 프로젝트**로 시작하거나 **Markdown 가져오기**에서 기존 계획서를 선택합니다.
@@ -55,6 +55,14 @@ GitHub의 **Code → Download ZIP**은 소스 코드입니다. 직접 빌드하�
 6. 체크박스를 누르면 미시작 → 진행 중 → 완료 → 미시작 순으로 바뀝니다.
 
 창 오른쪽 위 닫기 버튼(×)을 누르면 트레이로 이동합니다. 완전히 닫으려면 트레이의 PP 아이콘을 우클릭하고 **종료**를 선택하세요.
+
+## 기존 버전에서 업데이트하기
+
+1. **지금 전체 백업**으로 사본을 만들고 트레이에서 **종료**합니다.
+2. 새 ZIP을 별도 폴더에 모두 풀고 새 `ProjectPlanner.exe`를 실행합니다. 같은 Windows 계정에서 기존 데이터 폴더를 그대로 사용하므로 초기화나 다시 가져오기가 필요 없습니다.
+3. **업데이트만으로 기존 작업 ID는 변경되지 않습니다.** 정리가 필요하면 일반 작업 목록에서 **ID 정리**를 열고 변경 전후 값을 확인하세요. 제외할 작업의 체크를 풀고 **백업 후 적용**을 승인하면 안전 백업 후 선택한 ID만 변경됩니다.
+
+v1.3.0부터 새 작업은 `A01`처럼 발급되며 카테고리를 이동하면 목적지의 다음 번호를 받습니다. [작업 관리 안내](docs/USER_GUIDE.md#작업-관리)에서 직접 수정과 예외 항목을 확인하세요.
 
 ## Markdown으로 시작하기
 

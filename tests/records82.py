@@ -96,7 +96,7 @@ def exercise(page,url):
     page.on("dialog",lambda d:d.accept())
     page.on("pageerror",lambda e:print("JS",e))
     page.goto(url)
-    expect(page.locator('[title="프로그램 버전"]')).to_have_text("v1.2.0")
+    expect(page.locator('[title="프로그램 버전"]')).to_have_text("v1.3.0")
     def click(name):
         page.get_by_role("button",name=name,exact=True).first.click()
     def snap(label):
