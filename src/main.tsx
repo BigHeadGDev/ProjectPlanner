@@ -16,7 +16,7 @@ import {
   Sun,
   Moon,
   ArchiveRestore,
-  Database,
+  Settings,
   FolderOpen,
   X,
 } from "lucide-react";
@@ -82,6 +82,26 @@ function App() {
     groups?: Category[];
     matches?: Task[];
   } | null>(null);
+  const settings = useRef<HTMLDialogElement>(null);
+  const [closing, setClosing] = useState<boolean>();
+  const [savingClose, saving] = useState(false);
+  const [closeError, reportClose] = useState("");
+  async function windowMode(value?: boolean) {
+    saving(true);
+    reportClose("");
+    try {
+      const result = await api<{exit:boolean}>(
+        value === undefined ? "/api/window" : "/api/window?enabled=" + value,
+        value === undefined ? "GET" : "PUT"
+      );
+      setClosing(result.exit);
+    } catch { reportClose("창 닫기 설정을 확인하지 못했습니다. 다시 시도하세요."); }
+    finally { saving(false); }
+  }
+  const gear = <button title="설정" aria-label="설정" onClick={() => {
+    settings.current?.showModal();
+    void windowMode();
+  }}><Settings /></button>;
   const confirmBox = useRef<HTMLDialogElement>(null);
   const [compact, collapse] = useState(localStorage.sidebar === "hidden");
   const [importing, startImport] = useState(false);
@@ -429,7 +449,7 @@ function App() {
           </button>
         ))}
         <footer>
-          <Database />
+          {gear}
           로컬 저장소{toggle}
         </footer>
       </aside>
@@ -451,7 +471,7 @@ function App() {
           >
             <PanelLeft />
           </button>
-          {compact && toggle}워크스페이스 <ChevronRight />{" "}
+          {compact && <>{gear}{toggle}</>}워크스페이스 <ChevronRight />{" "}
           {archived ? "프로젝트 관리" : "프로젝트"}{" "}
           {work && (
             <>
@@ -471,6 +491,25 @@ function App() {
             leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
           />
         </header>
+          <dialog className="upBox" aria-label="설정" ref={settings}>
+            <div className="bar"><h3>설정</h3><button onClick={() => settings.current?.close()}>닫기</button></div>
+            <dl>
+              <dt>창 닫기 (X)</dt><dd>
+                <select aria-label="창 닫기 동작" disabled={savingClose || closing === undefined}
+                  value={closing ? "exit" : "tray"} onChange={e => windowMode(e.target.value === "exit")}>
+                  <option value="tray">트레이로 숨기기</option>
+                  <option value="exit">프로그램 완전 종료</option>
+                </select>
+              </dd>
+              <dt>테마</dt><dd>{toggle}</dd>
+              <dt>업데이트</dt><dd><button onClick={() => {
+                settings.current?.close();
+                document.querySelector<HTMLButtonElement>(".upTrigger")?.click();
+              }}>버전 및 업데이트 확인</button></dd>
+            </dl>
+            {closeError && <p role="alert">{closeError}</p>}
+            <p>창 닫기 설정은 Windows 앱에 적용됩니다. 최소화하면 작업 표시줄에 남고 트레이 메뉴의 종료는 항상 프로그램을 종료합니다.</p>
+          </dialog>
         <section inert={!!work && busy} className={work ? "work" : ""}>
           {error && (
             <p role="alert">

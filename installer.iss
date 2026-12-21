@@ -32,7 +32,7 @@ SetupMutex=BigHeadGDev.ProjectPlanner.Setup
 [Languages]
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 [Messages]
-SetupAppRunningError=Project Planner가 실행 중입니다. 작업을 저장하고 트레이의 PP 아이콘을 우클릭해 종료한 뒤 다시 시도하세요.%n창을 닫기만 하면 트레이에 남습니다.
+SetupAppRunningError=Project Planner가 실행 중입니다. 작업을 저장하고 트레이의 PP 아이콘을 우클릭해 종료한 뒤 다시 시도하세요.%n기본 설정에서는 창을 닫아도 트레이에 남습니다.
 [Tasks]
 Name: desktopicon; Description: "바탕 화면에 바로가기 만들기"; Flags: unchecked
 [Files]
@@ -46,6 +46,7 @@ Name: "{autodesktop}\Project Planner"; Filename: "{app}\ProjectPlanner.exe"; Wor
 const
   RegKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Key}_is1';
 var
+  Mode, Previous, Location: String;
   OldFiles: TArrayOfString;
 
 function InitializeSetup(): Boolean;
@@ -53,11 +54,52 @@ var
   Prev: String;
   A, B: Int64;
 begin
+  Mode := '설치';
   Result := True;
   if RegQueryStringValue(HKCU, RegKey, 'DisplayVersion', Prev) then begin
     Result := StrToVersion(Prev, A) and StrToVersion('{#Version}', B) and (ComparePackedVersion(A, B) <= 0);
+    if Result then begin
+      Previous := Prev;
+      RegQueryStringValue(HKCU, RegKey, 'InstallLocation', Location);
+      if ComparePackedVersion(A, B) = 0 then Mode := '복구 설치'
+      else Mode := '업데이트';
+    end;
     if not Result then
       SuppressibleMsgBox('설치된 버전(' + Prev + ')을 확인하세요. 이전 버전으로 덮어쓸 수 없습니다.', mbError, MB_OK, IDOK);
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (Previous <> '') and ((PageID = wpWelcome) or
+    (PageID = wpSelectDir) or (PageID = wpSelectProgramGroup) or (PageID = wpSelectTasks));
+end;
+
+procedure CurPageChanged(PageID: Integer);
+var
+  Title, Detail: String;
+begin
+  Title := 'Project Planner ' + Mode;
+  WizardForm.Caption := Title;
+  if PageID = wpReady then begin
+    WizardForm.PageNameLabel.Caption := Title + ' 준비';
+    WizardForm.PageDescriptionLabel.Caption := '아래 내용을 확인한 후 [' + Mode + '] 버튼을 누르세요.';
+    WizardForm.NextButton.Caption := Mode;
+    if Previous <> '' then begin
+      WizardForm.ReadyLabel.Caption := '기존 프로젝트, 작업 기록, 설정 및 백업이 유지됩니다.';
+      Detail := '현재 설치된 버전    v' + Previous + #13#10 +
+        Mode + ' 대상 버전    v{#Version}' + #13#10#13#10 +
+        '기존 설치 경로' + #13#10 + Location + #13#10#13#10 +
+        '기존 바로가기 설정을 유지합니다.';
+      WizardForm.ReadyMemo.Visible := True;
+      WizardForm.ReadyMemo.Text := Detail;
+    end;
+  end else if PageID = wpInstalling then begin
+    WizardForm.PageNameLabel.Caption := Mode + ' 중';
+    WizardForm.PageDescriptionLabel.Caption := 'Project Planner v{#Version} ' + Mode + ' 작업을 진행하고 있습니다.';
+  end else if PageID = wpFinished then begin
+    WizardForm.FinishedHeadingLabel.Caption := Title + ' 완료';
+    WizardForm.FinishedLabel.Caption := 'Project Planner v{#Version} ' + Mode + ' 작업을 완료했습니다.' + #13#10#13#10 + '시작 메뉴에서 Project Planner를 실행하세요.';
   end;
 end;
 

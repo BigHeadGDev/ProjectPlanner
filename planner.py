@@ -26,7 +26,7 @@ from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
 from tasks import migrate_tasks, task_router
 
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
 URL = f"http://{HOST}:{PORT}"
@@ -136,6 +136,26 @@ async def local_only(request: Request, call_next):
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Frame-Options"] = "DENY"
     return response
+
+
+EXIT_FLAG = ROOT / "exit-on-close"
+
+
+@app.get("/api/window")
+def window_preferences():
+    return {"exit": EXIT_FLAG.exists()}
+
+
+@app.put("/api/window")
+def set_window_exit(enabled: bool):
+    try:
+        if enabled:
+            EXIT_FLAG.touch()
+        else:
+            EXIT_FLAG.unlink(missing_ok=True)
+    except OSError as exc:
+        raise HTTPException(500, "창 닫기 설정을 저장하지 못했습니다.") from exc
+    return window_preferences()
 
 
 @app.get("/health")

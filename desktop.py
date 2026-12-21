@@ -159,7 +159,8 @@ def run_window(p, event, webview):
         pending = None
         deadline = 0
         was_max = maximized
-        notified = state.exists()
+        hint = p.ROOT / "tray-hint-shown"
+        notified = hint.exists()
 
         def save():
             rect = (
@@ -195,7 +196,7 @@ def run_window(p, event, webview):
                 return
             args.Cancel = True
             save()
-            if os.getenv("PLANNER_EXIT_ON_CLOSE") == "1":
+            if pending is not None or p.EXIT_FLAG.exists() or os.getenv("PLANNER_EXIT_ON_CLOSE") == "1":
                 exit_app()
                 return
             form.Hide()
@@ -204,6 +205,10 @@ def run_window(p, event, webview):
                 tray.BalloonTipTitle = TITLE
                 tray.BalloonTipText = "트레이에서 계속 실행 중입니다. 아이콘을 우클릭하고 종료를 선택하세요."
                 tray.ShowBalloonTip(5000)
+                try:
+                    hint.touch()
+                except OSError:
+                    pass
 
         def exit_app(*_):
             nonlocal pending, deadline
