@@ -180,7 +180,7 @@ button.bring:hover:enabled {
   justify-self: center;
 }
 .row time {
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .dots {
   padding: 6px 9px;
@@ -214,7 +214,7 @@ button.bring:hover:enabled {
   overflow: auto;
   max-height: calc(100dvh - 12px);
   padding: 5px;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 .popup button {
   width: 100%;
@@ -243,7 +243,7 @@ button.bring:hover:enabled {
 .caption {
   color: var(--muted);
   padding: 6px 11px;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -271,7 +271,7 @@ button.destroy:hover:enabled {
 }
 .confirmBox p {
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 .targets {
   max-height: 36vh;
@@ -288,7 +288,7 @@ button.destroy:hover:enabled {
 }
 .targets > div > div {
   font-weight: 400;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   color: var(--muted);
 }
 .notices {

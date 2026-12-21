@@ -166,7 +166,13 @@ export function Roadmap({
     localStorage.setItem(storage, JSON.stringify(ids));
   }
   const [adding, addTo] = useState("");
-  const [hide, setHide] = useState(false);
+  const hideKey = "hide:" + url;
+  const [hidden, changeHidden] = useState(() => localStorage[hideKey] === "1");
+  const hide = !tab && hidden;
+  function setHide(value:boolean) {
+    if (!tab) localStorage[hideKey] = value ? "1" : "0";
+    changeHidden(value);
+  }
   const [q, search] = useState("");
   const [filters, showFilters] = useState(false);
   const [filter, setFilter] = useState<Record<string, string>>({});
@@ -472,6 +478,10 @@ export function Roadmap({
         {(filtered || hide || order !== "position") && (
           <button onClick={reset}>초기화</button>
         )}
+        <button title="간략 보기 전환" aria-label="간략 보기 전환" onClick={()=>{
+          const root = document.documentElement;
+          root.dataset.density = localStorage.density = root.dataset.density === "dense" ? "normal" : "dense";
+        }}><span className="densityIcon" aria-hidden="true">☰</span></button>
         <button
           aria-pressed={multi}
           onClick={() =>

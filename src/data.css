@@ -5,7 +5,7 @@
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 15px;
-  font-size: 14px;
+  font-size: calc(14px + var(--font-step, 0px));
   line-height: 1.55;
   white-space: normal;
 }
@@ -17,17 +17,17 @@
 }
 .dataPanel strong {
   padding: 0;
-  font-size: 19px;
+  font-size: calc(19px + var(--font-step, 0px));
 }
 .dataPanel h3 {
-  font-size: 14px;
+  font-size: calc(14px + var(--font-step, 0px));
   color: var(--accent);
   margin: 18px 0 8px;
   overflow-wrap: anywhere;
 }
 .dataPanel p {
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   overflow-wrap: anywhere;
 }
 .dataPanel p[role="alert"],
@@ -71,10 +71,10 @@ dialog.dataPanel select {
   border: 1px solid var(--border);
   color: var(--text);
   border-radius: 6px;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 dialog.dataPanel button {
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   padding: 8px 10px;
   color: var(--text);
   white-space: nowrap;
@@ -109,7 +109,7 @@ dialog.dataPanel button.primary {
 .dataRow time {
   margin-left: auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .fileList em {
   width: 70px;

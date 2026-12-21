@@ -3,6 +3,7 @@ import http.client
 import json
 import os
 import socket
+import sys
 import sqlite3
 import threading
 import time
@@ -26,7 +27,7 @@ from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
 from tasks import migrate_tasks, task_router
 
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
 URL = f"http://{HOST}:{PORT}"
@@ -141,21 +142,87 @@ async def local_only(request: Request, call_next):
 EXIT_FLAG = ROOT / "exit-on-close"
 
 
+FORGET_WINDOW = ROOT / "forget-window"
+updates = Updates(ROOT, VERSION)
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+APP_ID = "BigHeadGDev.ProjectPlanner"
+
+
+def startup(enabled=None):
+    if not desktop or not getattr(sys, "frozen", False):
+        return None
+    import winreg
+    exe = Path(sys.executable)
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_ID}_is1") as record:
+            location = winreg.QueryValueEx(record, "InstallLocation")[0]
+    except FileNotFoundError:
+        return None
+    if exe != Path(location) / "ProjectPlanner.exe":
+        return None
+    command = f'"{exe}"'
+    if enabled is None or not enabled:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
+                if winreg.QueryValueEx(key, APP_ID)[0] != command:
+                    return False
+        except FileNotFoundError:
+            return False
+        if enabled is None:
+            return True
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        if enabled:
+            winreg.SetValueEx(key, APP_ID, 0, winreg.REG_SZ, command)
+        else:
+            winreg.DeleteValue(key, APP_ID)
+    return enabled
+
+
 @app.get("/api/window")
 def window_preferences():
-    return {"exit": EXIT_FLAG.exists()}
+    return {"exit": EXIT_FLAG.exists(), "remember": not FORGET_WINDOW.exists(),
+            "startup": startup(), "version": VERSION}
 
 
 @app.put("/api/window")
-def set_window_exit(enabled: bool):
+def set_window_exit(enabled: bool, option: str = "exit"):
     try:
-        if enabled:
-            EXIT_FLAG.touch()
+        if option == "startup":
+            if startup(enabled) is None:
+                raise HTTPException(400, "설치형에서만 사용할 수 있습니다.")
+        elif option == "remember":
+            if enabled:
+                FORGET_WINDOW.unlink(missing_ok=True)
+            else:
+                FORGET_WINDOW.touch()
+                (ROOT / "window.json").unlink(missing_ok=True)
+        elif option == "exit":
+            if enabled:
+                EXIT_FLAG.touch()
+            else:
+                EXIT_FLAG.unlink(missing_ok=True)
         else:
-            EXIT_FLAG.unlink(missing_ok=True)
+            raise HTTPException(400, "지원하지 않는 설정입니다.")
     except OSError as exc:
-        raise HTTPException(500, "창 닫기 설정을 저장하지 못했습니다.") from exc
+        raise HTTPException(500, "설정을 저장하지 못했습니다.") from exc
     return window_preferences()
+
+
+@app.post("/api/window/reset")
+def reset_preferences():
+    from updates import Preferences
+    startup(False)
+    updates.configure(Preferences(auto=False, skip=""))
+    for path in (EXIT_FLAG, FORGET_WINDOW, ROOT / "window.json"):
+        path.unlink(missing_ok=True)
+    return True
+
+
+@app.post("/api/window/folder")
+def open_data_folder():
+    os.startfile(ROOT)
+    return True
 
 
 @app.get("/health")
@@ -199,7 +266,7 @@ def now():
 
 sync = Sync(ROOT, database, now)
 backups = Backups(ROOT, database, sync, upgrade)
-app.include_router(Updates(ROOT, VERSION).router)
+app.include_router(updates.router)
 app.include_router(routes(backups))
 app.include_router(decisions.router(database, now))
 app.include_router(sync.router)

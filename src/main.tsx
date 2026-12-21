@@ -30,6 +30,7 @@ import { Tasks, type Navigator } from "./Tasks";
 import { ImportDialog } from "./Import";
 
 import "./theme.css";
+import "./preferences.css";
 import { Updates } from "./Updates";
 type Project = {
   opened: number | null;
@@ -55,6 +56,21 @@ function App() {
   const [light, theme] = useState(
     document.documentElement.dataset.theme === "light",
   );
+  const [palette, setPalette] = useState(localStorage.theme || "dark");
+  function color(value: string) {
+    setPalette(value);
+    localStorage.theme = value;
+    const on = value === "light" || (value === "system" && matchMedia("(prefers-color-scheme: light)").matches);
+    document.documentElement.dataset.theme = on ? "light" : "dark";
+    theme(on);
+  }
+  useEffect(() => {
+    if (palette !== "system") return;
+    const media = matchMedia("(prefers-color-scheme: light)");
+    const change = () => color("system");
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, [palette]);
   const toggle = (
     <button
       className="theme"
@@ -62,12 +78,7 @@ function App() {
       aria-label="라이트 모드"
       role="switch"
       aria-checked={light}
-      onClick={() => {
-        document.documentElement.dataset.theme = localStorage.theme = light
-          ? "dark"
-          : "light";
-        theme(!light);
-      }}
+      onClick={() => color(light ? "dark" : "light")}
     >
       <Sun />
       <Moon />
@@ -83,22 +94,27 @@ function App() {
     matches?: Task[];
   } | null>(null);
   const settings = useRef<HTMLDialogElement>(null);
-  const [closing, setClosing] = useState<boolean>();
+  type Options = {exit:boolean; startup:boolean|null; remember:boolean; version:string};
+  const [prefs, setPrefs] = useState<Options>();
+  const [start, startAt] = useState(localStorage.start || "last");
+  const [font, fontSize] = useState(localStorage.font || "normal");
+  const [density, setDensity] = useState(localStorage.density || "normal");
   const [savingClose, saving] = useState(false);
   const [closeError, reportClose] = useState("");
-  async function windowMode(value?: boolean) {
+  async function windowMode(value?: boolean, option = "exit") {
     saving(true);
     reportClose("");
     try {
-      const result = await api<{exit:boolean}>(
-        value === undefined ? "/api/window" : "/api/window?enabled=" + value,
+      const result = await api<Options>(
+        value === undefined ? "/api/window" : "/api/window?enabled=" + value + "&option=" + option,
         value === undefined ? "GET" : "PUT"
       );
-      setClosing(result.exit);
-    } catch { reportClose("창 닫기 설정을 확인하지 못했습니다. 다시 시도하세요."); }
+      setPrefs(result);
+    } catch { reportClose("설정을 처리하지 못했습니다. 다시 시도하세요."); }
     finally { saving(false); }
   }
   const gear = <button title="설정" aria-label="설정" onClick={() => {
+    setDensity(localStorage.density || "normal");
     settings.current?.showModal();
     void windowMode();
   }}><Settings /></button>;
@@ -133,12 +149,12 @@ function App() {
     if (!response.ok) throw Error();
     const next: State = await response.json();
     setData(next);
-    if (open && next.selected) setView("work");
+    if (open && next.selected && next.items.some(p => p.id === next.selected && !p.deleted_at && !p.archived_at)) setView("work");
     fail(false);
   }
   function refresh() {
     setBusy(true);
-    load(true)
+    load(localStorage.start !== "list")
       .catch(() => fail(true))
       .finally(() => setBusy(false));
   }
@@ -471,7 +487,9 @@ function App() {
           >
             <PanelLeft />
           </button>
-          {compact && <>{gear}{toggle}</>}워크스페이스 <ChevronRight />{" "}
+          {compact && <>{gear}{toggle}
+            <button title="프로젝트 목록" onClick={() => go("list")}><LayoutGrid/></button>
+            <button title="프로젝트 관리" onClick={() => go("archive")}><Archive/></button></>}워크스페이스 <ChevronRight />{" "}
           {archived ? "프로젝트 관리" : "프로젝트"}{" "}
           {work && (
             <>
@@ -491,24 +509,51 @@ function App() {
             leave={() => tasks.current?.leave() ?? Promise.resolve(true)}
           />
         </header>
-          <dialog className="upBox" aria-label="설정" ref={settings}>
+          <dialog className="upBox prefs" aria-label="설정" ref={settings}>
             <div className="bar"><h3>설정</h3><button onClick={() => settings.current?.close()}>닫기</button></div>
-            <dl>
-              <dt>창 닫기 (X)</dt><dd>
-                <select aria-label="창 닫기 동작" disabled={savingClose || closing === undefined}
-                  value={closing ? "exit" : "tray"} onChange={e => windowMode(e.target.value === "exit")}>
-                  <option value="tray">트레이로 숨기기</option>
-                  <option value="exit">프로그램 완전 종료</option>
-                </select>
-              </dd>
-              <dt>테마</dt><dd>{toggle}</dd>
-              <dt>업데이트</dt><dd><button onClick={() => {
-                settings.current?.close();
-                document.querySelector<HTMLButtonElement>(".upTrigger")?.click();
-              }}>버전 및 업데이트 확인</button></dd>
-            </dl>
+            <h4>일반</h4>
+            <label>창 닫기 (X)
+              <select disabled={savingClose || !prefs} value={prefs?.exit ? "exit" : "tray"}
+                onChange={e => windowMode(e.target.value === "exit")}>
+                <option value="tray">트레이로 숨기기</option><option value="exit">프로그램 완전 종료</option>
+              </select></label>
+            <label>Windows 시작 시 자동 실행
+              <input type="checkbox" disabled={savingClose || prefs?.startup == null}
+                checked={!!prefs?.startup} onChange={e=>windowMode(e.target.checked,"startup")}/></label>
+            {prefs?.startup === null && <p>설치형 프로그램에서만 등록할 수 있습니다.</p>}
+            <label>시작 화면<select value={start} onChange={e=>startAt(localStorage.start=e.target.value)}>
+              <option value="last">마지막 프로젝트</option><option value="list">프로젝트 목록</option>
+            </select></label>
+            <label>창 크기 및 위치 기억<input type="checkbox" disabled={savingClose || !prefs}
+              checked={!!prefs?.remember} onChange={e=>windowMode(e.target.checked,"remember")}/></label>
+            <h4>화면</h4>
+            <label>테마<select value={palette} onChange={e=>color(e.target.value)}>
+              <option value="dark">다크</option><option value="light">라이트</option><option value="system">시스템 설정 따르기</option>
+            </select></label>
+            <label>글자 크기<select value={font} onChange={e=>fontSize(document.documentElement.dataset.font=localStorage.font=e.target.value)}>
+              <option value="small">작게</option><option value="normal">기본</option><option value="large">크게</option>
+            </select></label>
+            <label>목록 표시 방식<select value={density} onChange={e=>setDensity(document.documentElement.dataset.density=localStorage.density=e.target.value)}>
+              <option value="normal">기본 보기</option><option value="dense">간략 보기</option>
+            </select></label>
+            <h4>업데이트 및 관리</h4>
+            <div>현재 버전 {prefs && "v"+prefs.version}<button onClick={()=>{
+              settings.current?.close();
+              document.querySelector<HTMLButtonElement>(".upTrigger")?.click();
+            }}>업데이트 확인 및 설정</button></div>
+            <div><button onClick={()=>api("/api/window/folder","POST").catch(()=>reportClose("폴더를 열지 못했습니다."))}>데이터 저장 폴더 열기</button>
+              <button disabled={savingClose} onClick={async()=>{
+                if(!window.confirm("화면·창·자동 실행·업데이트 환경설정을 초기화합니다. 프로젝트와 백업은 유지됩니다. 계속할까요?")) return;
+                if(tasks.current && !await tasks.current.leave()) return;
+                try {
+                  await api("/api/window/reset","POST");
+                  for(const k of Object.keys(localStorage))
+                    if(["theme","start","sidebar","font","density","doneStyle","panelWidth"].includes(k)||/^(fold|hide):/.test(k))
+                      localStorage.removeItem(k);
+                  location.reload();
+                } catch { reportClose("설정을 초기화하지 못했습니다."); }
+              }}>설정 초기화</button></div>
             {closeError && <p role="alert">{closeError}</p>}
-            <p>창 닫기 설정은 Windows 앱에 적용됩니다. 최소화하면 작업 표시줄에 남고 트레이 메뉴의 종료는 항상 프로그램을 종료합니다.</p>
           </dialog>
         <section inert={!!work && busy} className={work ? "work" : ""}>
           {error && (

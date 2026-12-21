@@ -106,6 +106,8 @@ def run_window(p, event, webview):
 
     state = p.ROOT / "window.json"
     try:
+        if p.FORGET_WINDOW.exists():
+            raise ValueError
         saved = json.loads(state.read_text())
         bounds = Rectangle(*saved["bounds"])
         maximized = bool(saved["maximized"])
@@ -163,6 +165,8 @@ def run_window(p, event, webview):
         notified = hint.exists()
 
         def save():
+            if p.FORGET_WINDOW.exists():
+                return
             rect = (
                 form.Bounds if form.WindowState == State.Normal else form.RestoreBounds
             )

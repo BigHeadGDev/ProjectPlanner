@@ -48,26 +48,26 @@
   color: var(--accent);
 }
 .workspace em {
-  font-size: 11px;
+  font-size: calc(11px + var(--font-step, 0px));
   padding: 2px 6px;
 }
 .tasks {
   padding: 10px clamp(14px, 2.5vw, 44px) 35px;
 }
 .tasks h1 {
-  font-size: 23px;
+  font-size: calc(23px + var(--font-step, 0px));
   margin: 6px 0;
 }
 .tasks .primary {
   padding: 8px 13px;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 .tasks nav {
   margin: 2px 0 0;
 }
 .tasks nav button {
   padding: 9px 6px;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 .tasks [role="alert"] {
   color: var(--danger);
@@ -94,7 +94,7 @@
 .ghead > button:not(.disclose),
 .arrows button {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   gap: 6px;
   padding: 5px 7px;
 }
@@ -139,7 +139,7 @@
 }
 .disclose span {
   color: var(--text);
-  font-size: 14px;
+  font-size: calc(14px + var(--font-step, 0px));
   font-weight: 600;
 }
 .disclose em {
@@ -148,7 +148,7 @@
 }
 .disclose time {
   white-space: nowrap;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .ghead .add {
   white-space: nowrap;
@@ -169,14 +169,14 @@
 }
 .tasklink {
   font:
-    13px "Malgun Gothic",
+    calc(13px + var(--font-step, 0px)) "Malgun Gothic",
     sans-serif;
   color: var(--text);
   padding: 5px 3px;
 }
 .tasklink span:first-child {
   font:
-    12px Consolas,
+    calc(12px + var(--font-step, 0px)) Consolas,
     monospace;
   color: var(--muted);
   width: 66px;
@@ -226,7 +226,7 @@
 }
 .inline input {
   width: 100%;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   padding: 2px;
 }
 .extra {
@@ -250,7 +250,7 @@
     gap: 1px;
   }
   .tasks nav button {
-    font-size: 12px;
+    font-size: calc(12px + var(--font-step, 0px));
   }
   .tasklink span:first-child {
     width: 53px;
@@ -269,13 +269,13 @@
 }
 .panel strong {
   padding: 0;
-  font-size: 16px;
+  font-size: calc(16px + var(--font-step, 0px));
 }
 .panel .actions button {
   padding: 8px;
 }
 .panel .actions time {
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .panel label {
   display: block;
@@ -284,7 +284,7 @@
   background: none;
   border: 0;
   margin: 0 0 14px;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .panel input,
 .panel select,
@@ -298,7 +298,7 @@
   border: 1px solid var(--line);
   color: var(--text);
   font:
-    14px/1.45 "Malgun Gothic",
+    calc(14px + var(--font-step, 0px))/1.45 "Malgun Gothic",
     sans-serif;
 }
 .panel input:focus,
@@ -325,7 +325,7 @@
 .panel dl > div {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   margin-bottom: 10px;
 }
 .panel dt,
@@ -341,7 +341,7 @@
 }
 .timeline small {
   margin: 0 10px 0 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .timeline p {
   overflow-wrap: anywhere;
@@ -405,7 +405,7 @@ header span,
   min-height: 40px;
   padding: 4px 0;
   justify-content: flex-start;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   color: var(--muted);
 }
 .tools input,
@@ -447,7 +447,7 @@ header span,
 }
 .metrics {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
@@ -550,7 +550,7 @@ header span,
 .taskrow[data-done="dim"][data-state="완료"] .tasklink span:nth-child(2) {text-decoration:none}
 @container (max-width: 770px) {
  .tasks .tools {gap:4px;display:flex;flex-wrap:wrap}
- .tools button,.workspace .tasks nav button {font-size:12px;margin:0;padding:6px}
+ .tools button,.workspace .tasks nav button {font-size:calc(12px + var(--font-step, 0px));margin:0;padding:6px}
  .tasks .bar {flex-wrap:wrap}
  .tasks .tools input {min-width:110px;flex:1 1 140px}
  .tasks nav {gap:4px}
@@ -559,7 +559,7 @@ main header {overflow-x:auto;white-space:nowrap}
 main header button {flex:none}
 
 .tasks nav { flex-wrap: wrap; }
-.codeHint, .codeCleanup { font-size: 13px; }
+.codeHint, .codeCleanup { font-size: calc(13px + var(--font-step, 0px)); }
 .codeHint { color: var(--muted); line-height: 1.5; }
 dialog.codeCleanup { overflow: auto; max-height: 92dvh; width: min(820px, 94vw); overflow-wrap: anywhere; }
 .codeCleanup label { display: flex; align-items: center; gap: 10px; margin: 10px 0; }

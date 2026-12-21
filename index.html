@@ -4,7 +4,9 @@
     <meta charset="utf-8" />
     <script>
       document.documentElement.dataset.theme =
-        localStorage.theme === "light" ? "light" : "dark";
+        localStorage.theme === "light" || (localStorage.theme === "system" && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+      document.documentElement.dataset.font = localStorage.font || "normal";
+      document.documentElement.dataset.density = localStorage.density || "normal";
     </script>
     <link rel="icon" href="/logo.png" />
     <link rel="apple-touch-icon" sizes="256x256" href="/planner.png" />

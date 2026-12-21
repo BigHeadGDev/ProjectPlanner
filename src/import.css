@@ -27,7 +27,7 @@
   padding: 0;
 }
 .importer button {
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   padding: 8px 10px;
 }
 .importer button:disabled {
@@ -40,7 +40,7 @@
   padding: 8px 10px;
   border-radius: 6px;
   font:
-    13px "Malgun Gothic",
+    calc(13px + var(--font-step, 0px)) "Malgun Gothic",
     sans-serif;
   color: var(--text);
   width: 100%;
@@ -63,7 +63,7 @@
   justify-content: center;
   flex-direction: column;
   border: 1px dashed var(--border);
-  font-size: 16px;
+  font-size: calc(16px + var(--font-step, 0px));
   background: var(--subtle);
 }
 .dropzone svg {
@@ -75,7 +75,7 @@
   margin: 0;
   color: var(--muted);
   font-weight: 400;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .importer [role="alert"],
 .warning {
@@ -89,7 +89,7 @@
 }
 .mapping summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   color: var(--accent);
 }
 .mapping > div {
@@ -103,7 +103,7 @@
   border: none;
   background: none;
   padding: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
 }
 .mapping label {
   min-width: 110px;
@@ -113,7 +113,7 @@
 }
 .counts {
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 .counts span {
   padding: 5px 9px;
@@ -171,7 +171,7 @@
   min-height: 43px;
   padding: 0 22px;
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   color: var(--muted);
   min-width: 720px;
 }
@@ -192,7 +192,7 @@
   position: sticky;
   top: 0;
   background: var(--header);
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   color: var(--muted);
   min-height: 34px;
 }
@@ -206,7 +206,7 @@
   padding: 18px 28px;
   background: var(--subtle);
   border-bottom: 1px solid var(--line);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   line-height: 1.6;
   overflow-wrap: anywhere;
 }

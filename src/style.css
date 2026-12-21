@@ -4,7 +4,7 @@
 :root {
   color-scheme: dark;
   font:
-    14px "Malgun Gothic",
+    calc(14px + var(--font-step, 0px)) "Malgun Gothic",
     sans-serif;
   background: var(--base);
   color: var(--text);
@@ -37,7 +37,7 @@ h1 {
 }
 strong {
   font:
-    650 18px "Segoe UI",
+    650 calc(18px + var(--font-step, 0px)) "Segoe UI",
     sans-serif;
   letter-spacing: -0.6px;
   padding-left: 12px;
@@ -90,7 +90,7 @@ footer {
   border-top: 1px solid var(--line);
   padding: 20px 12px 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 main {
   min-width: 0;
@@ -99,7 +99,7 @@ header {
   height: 65px;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   padding: 0 34px;
 }
 header svg {
@@ -116,7 +116,7 @@ section {
   justify-content: space-between;
 }
 h1 {
-  font-size: 28px;
+  font-size: calc(28px + var(--font-step, 0px));
   letter-spacing: -1px;
   margin: 18px 0;
   overflow-wrap: anywhere;
@@ -124,7 +124,7 @@ h1 {
 em,
 i {
   font:
-    600 13px "Segoe UI",
+    600 calc(13px + var(--font-step, 0px)) "Segoe UI",
     sans-serif;
   background: var(--subtle);
   color: var(--muted);
@@ -181,7 +181,7 @@ dialog {
   background: var(--header);
   min-height: 42px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--font-step, 0px));
   font-weight: 600;
 }
 .head span:last-child {
@@ -190,7 +190,7 @@ dialog {
 .project {
   color: var(--text);
   font-weight: 600;
-  font-size: 15px;
+  font-size: calc(15px + var(--font-step, 0px));
   padding: 9px 0;
   text-align: left;
 }
@@ -214,7 +214,7 @@ span {
   text-overflow: ellipsis;
 }
 i {
-  font-size: 11px;
+  font-size: calc(11px + var(--font-step, 0px));
   background: var(--selected);
   color: var(--accent);
   white-space: nowrap;
@@ -222,7 +222,7 @@ i {
 time,
 article {
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
 }
 .actions {
   justify-content: flex-end;
@@ -237,7 +237,7 @@ article {
   padding: 85px 12px;
 }
 h3 {
-  font-size: 17px;
+  font-size: calc(17px + var(--font-step, 0px));
   color: var(--text);
   margin: 15px 0 8px;
 }

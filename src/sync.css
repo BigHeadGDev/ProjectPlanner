@@ -11,7 +11,7 @@
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 14px;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   overflow: auto;
 }
 .syncPanel p,
@@ -30,7 +30,7 @@
 }
 .syncPanel legend {
   color: var(--accent);
-  font-size: 15px;
+  font-size: calc(15px + var(--font-step, 0px));
   font-weight: 600;
   padding: 0 6px;
 }
@@ -68,7 +68,7 @@
   accent-color: var(--accent);
 }
 .syncPanel button {
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   padding: 7px 9px;
 }
 .syncPanel button:disabled {

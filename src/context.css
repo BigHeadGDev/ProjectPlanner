@@ -32,7 +32,7 @@
 }
 .ctx button,
 .ctxTrigger {
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   padding: 8px 11px;
 }
 .ctx button[aria-pressed="true"] {
@@ -48,7 +48,7 @@
   border: none;
   color: var(--muted);
   width: auto;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   padding: 0;
   margin: 10px 0;
 }
@@ -81,7 +81,7 @@
 .ctx p,
 .ctx time {
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   overflow-wrap: anywhere;
   margin: 8px 0;
 }
@@ -123,7 +123,7 @@
 }
 .ctxRows em {
   white-space: nowrap;
-  font-size: 11px;
+  font-size: calc(11px + var(--font-step, 0px));
 }
 .ctxEdit > label:first-child {
   margin-top: 0;
@@ -134,7 +134,7 @@
 }
 .ctx summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: calc(13px + var(--font-step, 0px));
   color: var(--accent);
   padding: 10px 0;
 }
@@ -172,7 +172,7 @@
 .ctx .ctxPreview {
   height: 55vh;
   font:
-    14px/1.7 Consolas,
+    calc(14px + var(--font-step, 0px))/1.7 Consolas,
     "Malgun Gothic",
     monospace;
   padding: 18px;
@@ -218,10 +218,10 @@ dialog.ctx.wide { width:calc(100vw - 16px); height:calc(100dvh - 16px); max-widt
 .ctxEdit>.actions,.ctxBody>.actions,.exchange>.actions {
   position:sticky;bottom:0;background:var(--surface);padding:9px 0;border-top:1px solid var(--line);z-index:1
 }
-.ctx .longField,.linkBox { margin-top:10px;font-size:13px;color:var(--muted) }
+.ctx .longField,.linkBox { margin-top:10px;font-size:calc(13px + var(--font-step, 0px));color:var(--muted) }
 .longField .bar button,.linkResults button {padding:4px 8px;color:var(--accent)}
 .ctx .zoomText[open] { display:flex;flex-direction:column;width:min(1100px,94vw);height:88dvh;overflow:auto }
-.ctx .zoomText textarea {flex:1;resize:none;min-height:120px;font-size:16px}
+.ctx .zoomText textarea {flex:1;resize:none;min-height:120px;font-size:calc(16px + var(--font-step, 0px))}
 .linkBox .ctxRow textarea { flex:1;min-width:110px;margin:0 }
 .linkResults,.tags { max-height:clamp(130px,24dvh,270px);overflow:auto }
 .tags {display:flex;gap:4px;flex-wrap:wrap;max-height:90px}

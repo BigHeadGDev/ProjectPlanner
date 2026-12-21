@@ -42,8 +42,12 @@ Source: "{#Candidate}\owned.sha256"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{group}\Project Planner"; Filename: "{app}\ProjectPlanner.exe"; WorkingDir: "{app}"
 Name: "{autodesktop}\Project Planner"; Filename: "{app}\ProjectPlanner.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
+[Run]
+Filename: "{app}\ProjectPlanner.exe"; Description: "Project Planner 바로 실행하기"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent runasoriginaluser
+
 [Code]
 const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   RegKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#Key}_is1';
 var
   Mode, Previous, Location: String;
@@ -99,7 +103,7 @@ begin
     WizardForm.PageDescriptionLabel.Caption := 'Project Planner v{#Version} ' + Mode + ' 작업을 진행하고 있습니다.';
   end else if PageID = wpFinished then begin
     WizardForm.FinishedHeadingLabel.Caption := Title + ' 완료';
-    WizardForm.FinishedLabel.Caption := 'Project Planner v{#Version} ' + Mode + ' 작업을 완료했습니다.' + #13#10#13#10 + '시작 메뉴에서 Project Planner를 실행하세요.';
+    WizardForm.FinishedLabel.Caption := 'Project Planner v{#Version} ' + Mode + ' 작업을 완료했습니다.' + #13#10#13#10 + '바로 실행하려면 아래 항목을 선택하고 마침을 누르세요.';
   end;
 end;
 
@@ -179,4 +183,13 @@ begin
   finally
     Current.Free;
   end;
+end;
+
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Command: String;
+begin
+  if (Step = usUninstall) and RegQueryStringValue(HKCU, RunKey, '{#Key}', Command) and
+     (CompareText(Command, ExpandConstant('"{app}\ProjectPlanner.exe"')) = 0) then
+    RegDeleteValue(HKCU, RunKey, '{#Key}');
 end;

@@ -62,7 +62,7 @@ $env:PLANNER_PORT = '47822'
 
 ## 설치형과 포터블 배포 절차
 
-- `package_release.py`가 dist 참조, 배포 목록, ZIP과 고지를 검사하고 설치용 `owned.sha256`을 생성합니다. 같은 onedir 폴더를 `installer.iss`로 묶습니다. 공개 첨부 대상은 후보 루트의 `ProjectPlanner-Setup-v1.4.0.exe`와 `ProjectPlanner-Portable-v1.4.0.zip` 및 자동 생성한 `SHA256SUMS.txt`입니다. 배포 전과 실제 다운로드 후에 각 파일의 SHA-256을 대조하세요.
+- `package_release.py`가 dist 참조, 배포 목록, ZIP과 고지를 검사하고 설치용 `owned.sha256`을 생성합니다. 같은 onedir 폴더를 `installer.iss`로 묶습니다. 공개 첨부 대상은 후보 루트의 `ProjectPlanner-Setup-v1.4.2.exe`와 `ProjectPlanner-Portable-v1.4.2.zip` 및 자동 생성한 `SHA256SUMS.txt`입니다. 배포 전과 실제 다운로드 후에 각 파일의 SHA-256을 대조하세요.
 - AppId `BigHeadGDev.ProjectPlanner`와 실행 중 표시용 뮤텍스 `ProjectPlanner.Desktop.Running`을 유지하세요. 설치 시험은 기존 설치 등록이 없는 테스트 계정에서 진행하세요. PLANNER_HOME은 설치 등록과 시작 메뉴를 격리하지 않습니다.
 - 새 설치, 이전 경로 자동 갱신, 실행 중 차단, 복구와 제거 후 데이터 보존을 확인합니다. 설치본의 출처 표시와 설치된 DLL의 표시를 따로 검사하세요. 포터블과 설치형의 동일 홈 중복 실행도 확인합니다.
 - `python tests/updates_test.py`로 GitHub 응답과 실패를 모의합니다. 테스트 Release를 게시하지 마세요. 창 닫기 검증 시 PLANNER_EXIT_ON_CLOSE 환경 변수를 해제하세요. 값이 1이면 사용자 설정보다 완전 종료가 우선합니다. 검수 후 별도 승격·게시 승인을 받습니다.
@@ -78,7 +78,7 @@ $env:PLANNER_PORT = '47822'
 - React와 TypeScript를 Vite로 빌드합니다. FastAPI와 Uvicorn이 루프백에서 화면과 API를 제공합니다. pywebview는 WebView2 창을 열고 종료 전 저장 상태를 확인합니다.
 - SQLite가 기준입니다. 작업 UUID, 표시 ID, 카테고리와 표시 순서는 독립적입니다. revision을 검사하고 변경과 이력을 한 트랜잭션으로 저장합니다.
 - 파일 출력은 DB 저장 후 처리합니다. 파일별 해시로 외부 변경을 감지하고 임시 파일을 교체합니다. 여러 파일이 한 번에 교체되지는 않습니다.
-- 앱 버전은 `planner.py`의 VERSION을 사용합니다. v1.4.1 후보의 DB는 v7, 프로젝트 이전 JSON은 v2, 백업 ZIP과 기록 Markdown은 각각 v1입니다. 스키마 이전 전 안전 백업이 필요합니다.
+- 앱 버전은 `planner.py`의 VERSION을 사용합니다. v1.4.2의 DB는 v7, 프로젝트 이전 JSON은 v2, 백업 ZIP과 기록 Markdown은 각각 v1입니다. 스키마 이전 전 안전 백업이 필요합니다.
 - PyInstaller는 프로세스 PATH를 Windows 기본 경로로 제한하고 `windows.spec`에서 Python과 가상환경 밖의 바이너리를 거부합니다. Windows UCRT와 VC++는 제외합니다. pywebview는 세 아키텍처의 WebView2 로더 경로를 모두 조회합니다.
 - `package_release.py`가 버전과 `distribution.json`의 SHA-256 목록을 검사하고 후보 폴더에 ZIP을 생성합니다. 의존성이 바뀌면 원문과 THIRD_PARTY_NOTICES.md를 먼저 검토하세요. 격리 빌드 후 `inventory(후보의 ProjectPlanner 경로)` 첫 반환값과 목록을 비교해 확인한 항목만 갱신합니다. 자동 검사는 라이선스 검토를 대신하지 않습니다.
 - 검증한 후보의 ZIP에는 ProjectPlanner 폴더와 LICENSE, THIRD_PARTY_NOTICES.md, licenses 원문이 함께 들어갑니다. 개인 설정·DB·테스트 자료를 제외하고 별도 홈에서 압축 해제와 실행을 확인합니다. 배포 전 의존성 라이선스 고지와 코드 서명 상태를 확인하세요.
