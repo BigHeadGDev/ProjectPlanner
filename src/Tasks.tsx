@@ -1,3 +1,4 @@
+import { Exchange } from "./Exchange";
 import { CodeCleanup } from "./CodeCleanup";
 import { useUndo } from "./Menu";
 import { Pencil } from "lucide-react";
@@ -330,6 +331,19 @@ export function Tasks({
             <CodeCleanup url={url} busy={busy} prepare={() => transition(() => select(null))}
               update={update} />
           )}
+          {ready && <Exchange url={url} items={items}
+            merge={rows => {
+              const fresh = rows.find(t => t.id === editor.saved.current?.id);
+              if (fresh && fresh.revision > editor.saved.current!.revision && !editor.dirty.current)
+                editor.select(fresh);
+              set(old => {
+                const map = new Map(old.map(t => [t.id,t]));
+                for (const t of rows) if ((map.get(t.id)?.revision ?? 0) < t.revision) map.set(t.id,t);
+                return [...map.values()];
+              });
+            }}
+            open={task => void transition(() => {switchTab(scope(task));select(task)})}
+          />}
           <button className="ctxTrigger" onClick={() => records.open()}>
             결정·인계
           </button>
@@ -440,6 +454,11 @@ export function Tasks({
           {editor.error && (
             <div role="alert">
               {editor.error}
+              {items.some(t=>t.id===current.id && t.revision>current.revision) &&
+                <button onClick={()=>{
+                  if(window.confirm("입력을 복사했나요? 저장하지 않은 편집을 버리고 최신 작업을 엽니다."))
+                    editor.discard(items.find(t=>t.id===current.id)!);
+                }}>최신본 열기</button>}
               <button onClick={() => editor.flush()}>재시도</button>
             </div>
           )}

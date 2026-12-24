@@ -167,5 +167,12 @@ export function useEditor(url: string, update: (t: Task) => void) {
     if (immediate) void flush();
     else if (key !== "code") timer.current = window.setTimeout(flush, 550);
   }
-  return { draft, select, edit, flush, message, error, saved };
+  function discard(task:Task) {
+    if (running.current) return;
+    clearTimeout(timer.current);
+    queue.current=[];
+    dirty.current=false;
+    select(task);
+  }
+  return { draft, select, edit, flush, message, error, saved, dirty, discard };
 }

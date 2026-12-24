@@ -1,0 +1,7 @@
+.exchangeBox{width:min(620px,90vw);max-height:80vh;overflow:auto;padding:22px;line-height:1.55;white-space:normal;text-align:left}
+.exchangeBox header,.changeNotice{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.exchangeBox article{border-top:1px solid #8392aa55;margin-top:16px;padding-top:12px}
+.exchangeBox p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.exchangeBox button{margin:4px;padding:6px 10px}
+.changeNotice{position:fixed;bottom:20px;right:24px;z-index:60;background:#203149;color:white;border-radius:10px;padding:10px;box-shadow:0 5px 24px #0003}
+.changeNotice button{color:inherit;background:transparent;max-width:420px;white-space:normal}
