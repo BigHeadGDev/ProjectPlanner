@@ -378,6 +378,8 @@ class Sync:
 
     def cycle(self, first=False):
         with self.exclusive():
+            if hasattr(self, "exchange"):
+                self.exchange.cycle()
             with closing(sqlite3.connect(self.root / "planner.sqlite3")) as db:
                 db.row_factory = sqlite3.Row
                 links = db.execute(

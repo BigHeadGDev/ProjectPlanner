@@ -252,34 +252,39 @@ def task_router(database, now, backups=None):
 
     @router.post("")
     def create(project: UUID, data: NewTask):
-        pid, key = str(project), str(data.id)
+        pid = str(project)
         with database() as db:
             check_project(db, pid)
-            if db.execute("SELECT 1 FROM tasks WHERE id=?", (key,)).fetchone():
-                return find(db, pid, key)
-            code = issue(db, pid, str(data.category_id))
-            position = db.execute(
-                "SELECT coalesce(max(position),0)+1 FROM tasks WHERE project_id=?",
-                (pid,),
-            ).fetchone()[0]
-            stamp = now()
-            db.execute(
-                """INSERT INTO tasks(id,project_id,code,title,position,created_at,updated_at,category_id)
-                       VALUES(?,?,?,?,?,?,?,?)""",
-                (
-                    key,
-                    pid,
-                    code,
-                    data.title,
-                    position,
-                    stamp,
-                    stamp,
-                    str(data.category_id),
-                ),
-            )
-            task = find(db, pid, key)
-            initial = {k: [None, task[k]] for k in Fields.model_fields if task[k]}
-            return record(db, task, str(uuid4()), "생성", initial, now())
+            return new_in_db(db, pid, data)
+
+    def new_in_db(db, pid, data, actor="로컬 사용자", kind="필수"):
+        key = str(data.id)
+        if db.execute("SELECT 1 FROM tasks WHERE id=?", (key,)).fetchone():
+            return find(db, pid, key)
+        code = issue(db, pid, str(data.category_id))
+        position = db.execute(
+            "SELECT coalesce(max(position),0)+1 FROM tasks WHERE project_id=?",
+            (pid,),
+        ).fetchone()[0]
+        stamp = now()
+        db.execute(
+            """INSERT INTO tasks(id,project_id,code,title,position,created_at,updated_at,category_id,kind)
+                   VALUES(?,?,?,?,?,?,?,?,?)""",
+            (
+                key,
+                pid,
+                code,
+                data.title,
+                position,
+                stamp,
+                stamp,
+                str(data.category_id),
+                kind,
+            ),
+        )
+        task = find(db, pid, key)
+        initial = {k: [None, task[k]] for k in Fields.model_fields if task[k]}
+        return record(db, task, str(uuid4()), "생성", initial, now(), actor)
 
     @router.put("/{key}")
     def update(project: UUID, key: UUID, request: Update):
@@ -329,7 +334,7 @@ def task_router(database, now, backups=None):
                 result.append(apply(db, pid, tid, req, codes=codes))
             return {"tasks": result, "backup": path.name}
 
-    def apply(db, pid, tid, request, position=None, codes=None):
+    def apply(db, pid, tid, request, position=None, codes=None, actor="로컬 사용자"):
         old = find(db, pid, tid)
         if request.revision != old["revision"]:
             # A response may have been lost after the transaction committed.
@@ -366,7 +371,7 @@ def task_router(database, now, backups=None):
             str(request.event),
             labels[request.action],
             changes,
-            now(),
+            now(), actor,
         )
 
     @router.post("/order")
@@ -434,4 +439,6 @@ def task_router(database, now, backups=None):
                 )
             ]
 
+    router.new_in_db = new_in_db
+    router.apply_in_db = apply
     return router

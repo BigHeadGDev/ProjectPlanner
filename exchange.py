@@ -1,0 +1,320 @@
+"""Project-local request queue. Only the Planner UI can approve stored proposals."""
+
+import json
+import sqlite3
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from sync_files import atomic, current, digest, safe
+from tasks import Fields, NewTask, Update, check_project, find
+
+
+def migrate(db):
+    db.execute("""CREATE TABLE inbox(
+        project TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        id TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL,
+        reason TEXT NOT NULL, stamp TEXT NOT NULL, delivery INTEGER DEFAULT 1, review_revision INTEGER,
+        PRIMARY KEY(project,id))""")
+    db.execute("ALTER TABLE links ADD COLUMN exchange INTEGER NOT NULL DEFAULT 0")
+    db.execute("PRAGMA user_version=8")
+
+
+class Request(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    schema_version: Literal[1]
+    project_id: UUID
+    request_id: UUID
+    task_id: UUID
+    actor: str = Field(min_length=1, max_length=80, pattern=r"^[^\r\n]+$")
+    room: str = Field(min_length=1, max_length=100, pattern=r"^[^\r\n]+$")
+    action: Literal[
+        "create_task",
+        "update_status",
+        "update_priority",
+        "append_note",
+        "add_verification",
+    ]
+    expected_revision: int | None = Field(default=None, ge=1, strict=True)
+    category_id: UUID | None = None
+    title: str = Field(default="", max_length=250)
+    status: Literal["진행 중", "검토 중", "완료"] | None = None
+    priority: Literal["긴급", "높음", "보통", "낮음"] | None = None
+    summary: str = Field(default="", max_length=4000)
+    verification: list[str] = Field(default_factory=list, max_length=50)
+
+
+class Decision(BaseModel):
+    action: Literal["enable", "disable", "refresh", "approve", "reject", "retry"]
+    request_id: UUID | None = None
+    revision: int | None = None
+
+
+class Exchange:
+    def __init__(self, database, sync, now, create, apply):
+        self.database, self.sync, self.now = database, sync, now
+        self.create, self.apply = create, apply
+        self.errors = {}
+        self.router = APIRouter(prefix="/api/projects/{project}/exchange")
+        self.router.get("")(self.status)
+        self.router.post("")(self.command)
+
+    def status(self, project: UUID):
+        pid = str(project)
+        with self.database() as db:
+            link = db.execute(
+                "SELECT exchange FROM links WHERE project=? AND kind='ai'", (pid,)
+            ).fetchone()
+            rows = db.execute(
+                """SELECT id,payload,state,reason,stamp FROM inbox WHERE project=?
+               AND (state IN ('pending','conflict','failed') OR id IN
+               (SELECT id FROM inbox WHERE project=? ORDER BY stamp DESC LIMIT 25))
+               ORDER BY stamp DESC""",
+                (pid, pid),
+            ).fetchall()
+            invalid = [self.errors[pid]] if pid in self.errors else []
+            if link and link[0]:
+                target = db.execute(
+                    "SELECT * FROM links WHERE project=? AND kind='ai'", (pid,)
+                ).fetchone()
+                try:
+                    parent = safe(
+                        safe(self.sync.folder(target) / "exchange") / "conflicts"
+                    )
+                    for note in sorted(
+                        parent.glob("*.txt"),
+                        key=lambda p: p.stat().st_mtime,
+                        reverse=True,
+                    )[:5]:
+                        with safe(note).open(
+                            encoding="utf8", errors="replace"
+                        ) as stream:
+                            invalid.append(stream.read(240))
+                except (OSError, ValueError) as e:
+                    invalid.append(str(e))
+            return {
+                "invalid": invalid,
+                "enabled": bool(link and link[0]),
+                "connected": bool(link),
+                "rows": [dict(r) | {"payload": json.loads(r["payload"])} for r in rows],
+            }
+
+    def command(self, project: UUID, body: Decision):
+        pid = str(project)
+        with self.sync.exclusive():
+            with self.database() as db:
+                check_project(db, pid)
+                link = db.execute(
+                    "SELECT * FROM links WHERE project=? AND kind='ai'", (pid,)
+                ).fetchone()
+                if not link:
+                    raise HTTPException(409, "AI 열람 폴더를 먼저 연결하세요.")
+                if body.action in ("enable", "disable"):
+                    db.execute(
+                        "UPDATE links SET exchange=? WHERE project=? AND kind='ai'",
+                        (body.action == "enable", pid),
+                    )
+                    return {"ok": True}
+                if not link["exchange"]:
+                    raise HTTPException(409, "연동이 꺼져 있습니다.")
+                if body.action != "refresh":
+                    row = db.execute(
+                        "SELECT * FROM inbox WHERE project=? AND id=?",
+                        (pid, str(body.request_id)),
+                    ).fetchone()
+                    if not row or row["state"] not in ("pending", "failed", "conflict"):
+                        raise HTTPException(409, "처리할 수 없는 요청입니다.")
+                    req = Request.model_validate_json(row["payload"])
+                    if body.action == "reject":
+                        state, reason = "rejected", "사용자 거절"
+                    else:
+                        if (body.action == "approve") != (row["state"] == "pending"):
+                            raise HTTPException(409, "요청 상태를 다시 확인하세요.")
+                        state, reason = self.process(
+                            db,
+                            req,
+                            body.action == "approve",
+                            row["review_revision"]
+                            if body.action == "approve"
+                            else body.revision,
+                        )
+                    db.execute(
+                        "UPDATE inbox SET state=?,reason=?,stamp=?,delivery=1,review_revision=? WHERE project=? AND id=?",
+                        (state, reason, self.now(), body.revision, pid, row["id"]),
+                    )
+            self.scan(link)
+        return {"ok": True}
+
+    def process(self, db, q, approved=False, revision=None):
+        pid, tid = str(q.project_id), str(q.task_id)
+        actor = f"Codex · {q.actor} / {q.room}"
+        db.execute("SAVEPOINT incoming")
+        try:
+            if q.action == "create_task":
+                if not q.title or not q.category_id:
+                    raise ValueError("제목과 카테고리 필요")
+                if db.execute("SELECT 1 FROM tasks WHERE id=?", (tid,)).fetchone():
+                    raise ValueError("이미 사용한 작업 UUID")
+                if not approved:
+                    return "pending", "등록 승인 대기"
+                task = self.create(
+                    db,
+                    pid,
+                    NewTask(id=q.task_id, title=q.title, category_id=q.category_id),
+                    actor,
+                    kind="후보",
+                )
+            else:
+                old = find(db, pid, tid)
+                if old["deleted_at"] or old["archived_at"]:
+                    raise ValueError("비활성 작업")
+                if not q.expected_revision:
+                    raise ValueError("revision 필요")
+                if old["revision"] != (
+                    revision if revision is not None else q.expected_revision
+                ):
+                    raise HTTPException(409, "현재 revision " + str(old["revision"]))
+                fields = {k: old[k] for k in Fields.model_fields}
+                if q.action == "update_status":
+                    if not q.status:
+                        raise ValueError("상태 필요")
+                    fields["status"] = q.status
+                elif q.action == "update_priority":
+                    if not q.priority:
+                        raise ValueError("중요도 필요")
+                    fields["priority"] = q.priority
+                else:
+                    verify = q.action == "add_verification"
+                    content = "\n".join([q.summary, *q.verification]).strip()
+                    if not content:
+                        raise ValueError("내용 필요")
+                    fields["memo"] = (
+                        old["memo"]
+                        + "\n\n["
+                        + ("검증" if verify else "메모")
+                        + f" · {q.room}]\n"
+                        + content
+                    ).strip()
+                if not approved and (
+                    q.action == "update_priority"
+                    or q.action == "update_status"
+                    and (
+                        q.status == "완료" or old["status"] in ("완료", "취소", "보류")
+                    )
+                ):
+                    return "pending", "변경 승인 대기"
+                task = self.apply(
+                    db,
+                    pid,
+                    tid,
+                    Update(
+                        revision=old["revision"],
+                        event=uuid4(),
+                        action="edit",
+                        fields=Fields(**fields),
+                    ),
+                    actor=actor,
+                )
+            return "applied", f"{task['code']} · revision {task['revision']}"
+        except (ValueError, HTTPException, sqlite3.IntegrityError) as e:
+            db.execute("ROLLBACK TO incoming")
+            return (
+                "conflict" if getattr(e, "status_code", 0) == 409 else "failed"
+            ), str(getattr(e, "detail", e))[:300]
+        finally:
+            db.execute("RELEASE incoming")
+
+    def cycle(self):
+        with self.database() as db:
+            links = db.execute("""SELECT l.* FROM links l JOIN projects p ON p.id=l.project
+                LEFT JOIN project_state s ON s.project_id=p.id WHERE l.exchange AND l.kind='ai'
+                AND p.archived_at IS NULL AND s.deleted_at IS NULL""").fetchall()
+        for link in links:
+            try:
+                self.scan(link)
+            except (OSError, ValueError, sqlite3.Error, HTTPException) as e:
+                self.errors[link["project"]] = str(e)[:240]
+            else:
+                self.errors.pop(link["project"], None)
+
+    def scan(self, link):
+        pid = link["project"]
+        base = self.sync.folder(link)
+        identity = safe(base / "tasks.json")
+        if identity.exists() and any(
+            (safe(base / "exchange") / "inbox").glob("*.json")
+        ):
+            doc = json.loads(identity.read_bytes())
+            if (
+                not isinstance(doc, dict)
+                or not isinstance(doc.get("project"), dict)
+                or doc["project"].get("id") != pid
+            ):
+                raise ValueError("프로젝트 식별 불일치")
+        folder = safe(base / "exchange")
+        for name in ("inbox", "results", "processed", "conflicts"):
+            safe(folder / name).mkdir(parents=True, exist_ok=True)
+        for path in sorted((folder / "inbox").glob("*.json"))[:50]:
+            try:
+                if path.is_symlink() or path.is_junction() or not path.is_file():
+                    continue
+                safe(path)
+                if path.stat().st_size > 65536:
+                    raise ValueError("64 KiB 한도")
+                raw = path.read_bytes()
+                q = Request.model_validate_json(raw.decode("utf-8-sig"))
+                rid = str(q.request_id)
+                if str(q.project_id) != pid or path.name != rid + ".json":
+                    raise ValueError("프로젝트 또는 파일명 불일치")
+                payload = q.model_dump_json()
+                with self.database() as db:
+                    check_project(db, pid)
+                    row = db.execute(
+                        "SELECT payload FROM inbox WHERE project=? AND id=?", (pid, rid)
+                    ).fetchone()
+                    if row:
+                        if payload != row[0]:
+                            raise ValueError("UUID 재사용")
+                        db.execute(
+                            "UPDATE inbox SET delivery=1 WHERE project=? AND id=?",
+                            (pid, rid),
+                        )
+                    else:
+                        state, reason = self.process(db, q)
+                        db.execute(
+                            "INSERT INTO inbox VALUES(?,?,?,?,?,?,1,NULL)",
+                            (pid, rid, payload, state, reason, self.now()),
+                        )
+                if current(path) == digest(raw):
+                    dest = folder / "processed" / path.name
+                    if dest.exists():
+                        dest = dest.with_name(rid + "-" + uuid4().hex + ".json")
+                    path.rename(dest)
+            except OSError:
+                continue
+            except (ValueError, ValidationError) as e:
+                if path.is_symlink() or path.is_junction():
+                    continue
+                dest = folder / "conflicts" / (uuid4().hex + ".json")
+                path.rename(dest)
+                atomic(
+                    dest.with_suffix(".txt"),
+                    (path.name + " " + str(e)[:300]).encode(),
+                    None,
+                )
+        with self.database() as db:
+            for row in db.execute(
+                "SELECT * FROM inbox WHERE project=? AND delivery=1", (pid,)
+            ).fetchall():
+                path = safe(folder / "results" / (row["id"] + ".json"))
+                out = {k: row[k] for k in ("project", "id", "state", "reason", "stamp")}
+                out["task_id"] = json.loads(row["payload"])["task_id"]
+                atomic(
+                    path, json.dumps(out, ensure_ascii=False).encode(), current(path)
+                )
+                db.execute(
+                    "UPDATE inbox SET delivery=0 WHERE project=? AND id=?",
+                    (pid, row["id"]),
+                )

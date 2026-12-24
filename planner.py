@@ -5,6 +5,7 @@ import os
 import socket
 import sys
 import sqlite3
+import exchange
 import threading
 import time
 import webbrowser
@@ -27,7 +28,7 @@ from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
 from tasks import migrate_tasks, task_router
 
-VERSION = "1.4.2"
+VERSION = "1.5.0"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
 URL = f"http://{HOST}:{PORT}"
@@ -69,7 +70,7 @@ def migrate():
         upgrade(db)
 
 
-def upgrade(db, target=7):
+def upgrade(db, target=8):
     version = db.execute("PRAGMA user_version").fetchone()[0]
     if version == 0:
         db.execute("""CREATE TABLE projects(
@@ -121,7 +122,11 @@ def upgrade(db, target=7):
             ON CONFLICT(project_id) DO UPDATE SET opened=excluded.opened;
             END""")
         db.execute("PRAGMA user_version=7")
-    elif version != 7:
+        version=7
+    if target==7:return
+    if version==7:
+        exchange.migrate(db)
+    elif version != 8:
         raise RuntimeError("지원하지 않는 DB 버전입니다. 프로그램 버전을 확인하세요.")
 
 
@@ -270,7 +275,10 @@ app.include_router(updates.router)
 app.include_router(routes(backups))
 app.include_router(decisions.router(database, now))
 app.include_router(sync.router)
-app.include_router(task_router(database, now, backups))
+tasks_api = task_router(database, now, backups)
+app.include_router(tasks_api)
+sync.exchange = exchange.Exchange(database, sync, now, tasks_api.new_in_db, tasks_api.apply_in_db)
+app.include_router(sync.exchange.router)
 app.include_router(import_router(database, now))
 
 
@@ -321,7 +329,7 @@ def trash(key: UUID):
             WHERE deleted_at IS NULL""", (target, stamp)).rowcount:
             raise HTTPException(409)
         db.execute("UPDATE selection SET project_id=NULL WHERE project_id=?", (target,))
-        db.execute("UPDATE links SET auto=0,requested=0 WHERE project=?", (target,))
+        db.execute("UPDATE links SET auto=0,requested=0,exchange=0 WHERE project=?", (target,))
     return stamp
 
 

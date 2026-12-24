@@ -46,7 +46,7 @@ def seed(base):
         original = dump(db, pid)
     p.migrate()
     with p.database() as db:
-        assert db.execute("PRAGMA user_version").fetchone()[0] == 7
+        assert db.execute("PRAGMA user_version").fetchone()[0] == 8
         assert dump(db, pid) == original
     others = [p.create(p.Name(name=n)) for n in (
         "독서 노트", "주간 회고", "사운드 라이브러리", "오프라인 사전", "정원 관찰 기록", "여행 사진 정리", "출시 준비")]

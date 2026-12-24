@@ -16,8 +16,8 @@ from sync_files import validate as directory
 from transfer import TABLES, dump, insert, require, validate
 
 LIMIT = 256 * 1024 * 1024
-VERSION = 7
-APP = "ProjectPlanner/7"
+VERSION = 8
+APP = "ProjectPlanner/8"
 
 
 def memory():
@@ -199,11 +199,11 @@ class Backups:
                 from hashlib import sha256
 
                 h = sha256()
-                for table in TABLES + ("selection", "project_state"):
+                for table in TABLES + ("selection", "project_state", "inbox"):
                     for row in db.execute(f"SELECT * FROM {table} ORDER BY rowid"):
                         h.update(json.dumps(row, ensure_ascii=False).encode())
                 for row in db.execute(
-                    "SELECT project,kind,root,auto,decisions FROM links ORDER BY project,kind"
+                    "SELECT project,kind,root,auto,decisions,exchange FROM links ORDER BY project,kind"
                 ):
                     h.update(json.dumps(row).encode())
                 fingerprint = h.hexdigest()
