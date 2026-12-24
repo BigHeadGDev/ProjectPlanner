@@ -1,7 +1,74 @@
-.exchangeBox{width:min(620px,90vw);max-height:80vh;overflow:auto;padding:22px;line-height:1.55;white-space:normal;text-align:left}
-.exchangeBox header,.changeNotice{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.exchangeBox article{border-top:1px solid #8392aa55;margin-top:16px;padding-top:12px}
-.exchangeBox p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
-.exchangeBox button{margin:4px;padding:6px 10px}
-.changeNotice{position:fixed;bottom:20px;right:24px;z-index:60;background:#203149;color:white;border-radius:10px;padding:10px;box-shadow:0 5px 24px #0003}
-.changeNotice button{color:inherit;background:transparent;max-width:420px;white-space:normal}
+dialog.exchangeBox {
+  width:min(914px,94vw); height:min(796px,90dvh); padding:0;
+  background:var(--surface);color:var(--text);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--shadow);overflow:hidden;text-align:left;
+  font-size:calc(14px + var(--font-step,0px));
+}
+.exchangeBox[open]{display:flex;flex-direction:column}
+.exchangeBox :is(.exHead,.exFilters,.exBulk,.exOps,.exTitle,.exDiff,.exBadge,.exHead strong,.exOps span),.changeNotice{
+  display:flex;align-items:center;gap:8px;min-width:0
+}
+.exchangeBox button,.changeNotice button,.workspace nav button.exTrigger{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 11px;min-height:34px;border:1px solid color-mix(in srgb,var(--border) 55%,var(--line));
+  background:var(--surface);color:var(--text);border-radius:7px;
+  font:inherit;font-weight:600;font-size:.94em;white-space:nowrap
+}
+.workspace nav button.exTrigger{align-self:center;background:var(--subtle)}
+.exchangeBox button:hover:enabled,.changeNotice button:hover:enabled,.workspace nav button.exTrigger:hover{
+  border-color:var(--accent);background:var(--hover);color:var(--accent)
+}
+.exchangeBox button.exYes{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.exchangeBox button.exYes:hover:enabled{background:var(--brand-hover);color:var(--on-brand)}
+.exchangeBox button:active:enabled,.workspace nav button.exTrigger:active,.changeNotice button:active{box-shadow:inset 0 2px 5px #0003;transform:translateY(1px)}
+.exchangeBox button:disabled{opacity:.48;cursor:not-allowed}
+.exchangeBox svg{width:16px;height:16px;flex:none}
+.exHead,.exFilters,.exBulk{padding:0 22px;flex:none;flex-wrap:wrap}
+.exHead{padding-block:18px 14px}
+.exHead strong{margin-right:auto;font-size:1.32em}
+.exHead strong svg{color:var(--accent);width:23px;height:23px}
+.exFilters{padding-bottom:14px}
+.exFilters button[aria-pressed=true]{background:var(--selected);border-color:var(--accent);color:var(--accent)}
+.exFilters b,.exTrigger span{border-radius:6px;padding:1px 6px;font-size:.9em;background:var(--subtle);font-variant-numeric:tabular-nums}
+.exTrigger span{background:var(--selected);color:var(--accent)}
+.exBulk{background:var(--subtle);border-block:1px solid var(--line);padding-block:10px}
+.exBulk span{margin-right:auto;font-size:.9em;color:var(--muted)}
+.exList{overflow:auto;flex:1;min-height:0;padding:14px 16px 18px 22px;scrollbar-gutter:stable;overflow-anchor:none;background:var(--base)}
+.exList article{display:grid;grid-template-columns:20px minmax(0,1fr) 180px;align-items:center;gap:12px;padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface);margin-bottom:9px}
+.exList article.exPicked{border-color:var(--accent);background:var(--selected)}
+.exList input[type=checkbox]{appearance:auto;accent-color:var(--brand);width:17px;height:17px;margin:0;cursor:pointer}
+.exList input:disabled{opacity:.35;cursor:default}
+.exchangeBox .exHead strong{padding:0;font-family:inherit}
+.exchangeBox .exFilters b{line-height:21px;min-width:22px}
+.exchangeBox article{text-align:left;font:inherit;color:var(--text)}
+.exchangeBox article strong{display:block;font:inherit;font-weight:700;padding:0;letter-spacing:normal}
+.exchangeBox .exDiff b{background:none;line-height:inherit;min-width:auto}
+.exchangeBox article svg{color:inherit}
+.exchangeBox .exTitle button{font-size:1em}
+.exInfo{min-width:0}
+.exTitle{height:30px}
+.exTitle button,.exTitle strong{max-width:calc(100% - 100px)}
+.exTitle button{min-height:29px;padding:0 8px;color:var(--accent);background:var(--subtle);border-color:var(--line);font-size:1em}
+.exTitle button span,.exTitle strong,.exMeta,.exDiff span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exBadge{font-size:.87em;font-weight:700;flex:none;padding:4px 8px;border-radius:6px;color:var(--progress);background:var(--waiting)}
+.exBadge svg{width:14px;height:14px}
+[data-state=applied] .exBadge{color:var(--done);background:color-mix(in srgb,var(--done) 12%,transparent)}
+[data-state=rejected] .exBadge{color:var(--muted);background:var(--subtle)}
+:is([data-state=conflict],[data-state=failed]) .exBadge,.exAlert{color:var(--danger);background:var(--danger-bg)}
+.exDiff{margin-top:6px;line-height:22px;color:var(--muted);font-size:.94em;height:22px;white-space:nowrap}
+.exDiff b{color:var(--text);font-weight:600}
+.exDiff strong{color:var(--accent)}
+.exMeta{margin-top:4px;line-height:18px;font-size:.9em;color:var(--muted)}
+.exOps{justify-content:flex-end}
+.exOps span{color:var(--muted);font-size:.92em}
+.exDetails,.exAlert{white-space:pre-wrap;overflow-wrap:anywhere;max-height:90px;overflow:auto;font-size:.92em}
+.exDetails{margin-top:7px}
+.exAlert,.exEmpty{padding:14px 22px}
+.changeNotice{position:fixed;bottom:24px;right:24px;z-index:60;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+@media(max-width:720px){
+ .exList article{grid-template-columns:17px minmax(0,1fr) 94px;gap:7px;padding:10px}
+ .exOps{flex-direction:column}
+ .exOps button{width:100%}
+ .exHead,.exFilters,.exBulk,.exList{padding-inline:10px}
+ .exchangeBox button{padding-inline:7px}
+}
