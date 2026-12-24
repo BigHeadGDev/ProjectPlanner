@@ -49,6 +49,7 @@ class Request(BaseModel):
 class Decision(BaseModel):
     action: Literal["enable", "disable", "refresh", "approve", "reject", "retry"]
     request_id: UUID | None = None
+    request_ids: list[UUID] = Field(default_factory=list, max_length=100)
     revision: int | None = None
 
 
@@ -70,7 +71,7 @@ class Exchange:
             rows = db.execute(
                 """SELECT id,payload,state,reason,stamp FROM inbox WHERE project=?
                AND (state IN ('pending','conflict','failed') OR id IN
-               (SELECT id FROM inbox WHERE project=? ORDER BY stamp DESC LIMIT 25))
+               (SELECT id FROM inbox WHERE project=? AND state IN ('applied','rejected') ORDER BY stamp DESC LIMIT 100))
                ORDER BY stamp DESC""",
                 (pid, pid),
             ).fetchall()
@@ -94,11 +95,30 @@ class Exchange:
                             invalid.append(stream.read(240))
                 except (OSError, ValueError) as e:
                     invalid.append(str(e))
+
+            def describe(row):
+                result = dict(row)
+                q = result["payload"] = json.loads(row["payload"])
+                field = {"update_status": "status", "update_priority": "priority"}.get(
+                    q["action"]
+                )
+                if field and row["state"] == "applied":
+                    rev = row["reason"].rpartition(" · revision ")[2]
+                    event = db.execute(
+                        "SELECT changes FROM task_events WHERE project_id=? AND task_id=? AND sequence=?",
+                        (pid, q["task_id"], rev),
+                    ).fetchone()
+                    if event:
+                        result["before"] = json.loads(event[0]).get(field, [q[field]])[
+                            0
+                        ]
+                return result
+
             return {
                 "invalid": invalid,
                 "enabled": bool(link and link[0]),
                 "connected": bool(link),
-                "rows": [dict(r) | {"payload": json.loads(r["payload"])} for r in rows],
+                "rows": [describe(r) for r in rows],
             }
 
     def command(self, project: UUID, body: Decision):
@@ -119,13 +139,22 @@ class Exchange:
                     return {"ok": True}
                 if not link["exchange"]:
                     raise HTTPException(409, "연동이 꺼져 있습니다.")
-                if body.action != "refresh":
+                if body.request_ids and (
+                    body.action not in ("approve", "reject") or body.request_id
+                ):
+                    raise HTTPException(
+                        422, "승인 또는 거절만 일괄 처리할 수 있습니다."
+                    )
+                ids = body.request_ids or [body.request_id]
+                for rid in dict.fromkeys(ids) if body.action != "refresh" else ():
                     row = db.execute(
                         "SELECT * FROM inbox WHERE project=? AND id=?",
-                        (pid, str(body.request_id)),
+                        (pid, str(rid)),
                     ).fetchone()
                     if not row or row["state"] not in ("pending", "failed", "conflict"):
                         raise HTTPException(409, "처리할 수 없는 요청입니다.")
+                    if body.request_ids and row["state"] != "pending":
+                        raise HTTPException(409, "승인 대기 목록이 변경됐습니다.")
                     req = Request.model_validate_json(row["payload"])
                     if body.action == "reject":
                         state, reason = "rejected", "사용자 거절"
