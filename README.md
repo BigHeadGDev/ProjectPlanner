@@ -1,4 +1,6 @@
 <p align="center">
+
+[Codex 연동 설정 및 요청 예시 · v1.5.0](docs/CODEX_INBOX.md)
   <img src="public/planner.png" width="88" height="88" alt="Project Planner 로고">
 </p>
 <h1 align="center">Project Planner</h1>
