@@ -1,6 +1,6 @@
 # 사용자 가이드
 
-[Codex 연동 설정 및 요청 예시 · v1.5.0](CODEX_INBOX.md)
+[Codex 연동 설정 및 요청 예시](CODEX_INBOX.md)
 
 [소개와 예제](../README.md) · [작업 관리](#작업-관리) · [가져오기](#markdown-가져오기) · [이전](#내보내기와-데이터-이전) · [복원](#전체-백업과-복원) · [문제 해결](#문제-해결)
 
@@ -29,7 +29,7 @@ Windows 종료·재시작·로그오프 시 앱이 응답을 요구하지 않습
 
 ## 환경설정
 
-v1.4.2에서 설치·업데이트·복구를 마치면 **Project Planner 바로 실행하기**가 기본 선택됩니다. 실행을 미루려면 체크를 해제하세요. 무인 설치나 재시작이 필요할 때는 바로 실행하지 않습니다.
+v1.4.2부터 설치·업데이트·복구를 마치면 **Project Planner 바로 실행하기**가 기본 선택됩니다. 실행을 미루려면 체크를 해제하세요. 무인 설치나 재시작이 필요할 때는 바로 실행하지 않습니다.
 
 사이드바 아래 톱니바퀴를 누르세요. 사이드바를 접은 경우 상단의 설정 아이콘을 사용합니다.
 
@@ -139,7 +139,7 @@ SQLite 파일은 `%LOCALAPPDATA%\ProjectPlanner\planner.sqlite3`입니다. Git�
 같은 정식 Release의 **SHA256SUMS.txt**에서 내려받은 파일 이름과 일치하는 줄을 찾습니다. 해당 폴더에서 PowerShell로 아래 명령을 실행하고 해시 64자리를 비교하세요. 다르면 실행하지 마세요.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\ProjectPlanner-Setup-v1.4.2.exe'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\ProjectPlanner-Setup-v1.5.2.exe'
 ```
 
 ### 포터블 ZIP에서 DLL 로딩 오류가 나는 경우
@@ -150,7 +150,7 @@ Windows 탐색기로 압축을 풀면 다운로드한 ZIP의 인터넷 출처 �
 2. ZIP이 있는 폴더에서 PowerShell을 열어 아래 명령을 실행합니다. 파일명은 실제 버전에 맞게 바꾸세요.
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 -LiteralPath '.\ProjectPlanner-Portable-v1.4.2.zip'
+   Get-FileHash -Algorithm SHA256 -LiteralPath '.\ProjectPlanner-Portable-v1.5.2.zip'
    ```
 
 3. 해시가 다르거나 출처를 신뢰할 수 없다면 실행하지 마세요. 조직의 차단 정책이 있다면 관리자에게 문의하세요.
