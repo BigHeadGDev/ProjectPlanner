@@ -74,10 +74,42 @@ export function useEditor(url: string, update: (t: Task) => void) {
   const queue = useRef<Entry[]>([]);
   const running = useRef<Promise<boolean> | null>(null);
   const dirty = useRef(false);
+  // One journal per editor session. Never replay an unconfirmed save automatically.
+  const prefix = "pp-edit:" + url + ":";
+  const journal = useRef("");
+  const [recovery, recover] = useState(() => Object.keys(localStorage)
+    .filter(k => k.startsWith(prefix)).flatMap(key => {
+      try {
+        const value = JSON.parse(localStorage[key]);
+        if (typeof value?.id === "string" && typeof value.text === "string")
+          return [{key, id:String(value.id), text:String(value.text)}];
+      } catch { /* Leave unreadable data untouched. */ }
+      return [];
+    }));
+  function forget(key: string) {
+    localStorage.removeItem(key);
+    recover(old => old.filter(item => item.key !== key));
+  }
+  function checkpoint() {
+    const task = saved.current;
+    if (!task || !latest.current) return;
+    const fields = latest.current;
+    const text = (Object.keys(labels) as Field[]).filter(k =>
+      fields[k] !== task[k] || queue.current.some(item => item.fields[k] !== fields[k]))
+      .map(k => labels[k] + " · " + fields[k]).join("\n");
+    try {
+      journal.current ||= prefix + crypto.randomUUID();
+      localStorage.setItem(journal.current, JSON.stringify({id:task.id, text}));
+    } catch { fail("임시 보관에 실패했습니다. 저장 상태를 확인하세요."); }
+  }
+  function clearJournal() {
+    if (journal.current) localStorage.removeItem(journal.current);
+    journal.current = "";
+  }
 
   useEffect(() => {
     function warn(e: BeforeUnloadEvent) {
-      if (dirty.current) {
+      if (dirty.current && !("pywebview" in window)) {
         e.preventDefault();
         e.returnValue = true;
       }
@@ -130,6 +162,7 @@ export function useEditor(url: string, update: (t: Task) => void) {
         if (latest.current === item.fields) {
           latest.current = values(result);
           render(latest.current);
+          clearJournal();
           dirty.current = false;
           status("저장 완료");
         }
@@ -164,6 +197,7 @@ export function useEditor(url: string, update: (t: Task) => void) {
     clearTimeout(timer.current);
     status("저장 대기");
     fail("");
+    checkpoint();
     if (immediate) void flush();
     else if (key !== "code") timer.current = window.setTimeout(flush, 550);
   }
@@ -171,8 +205,9 @@ export function useEditor(url: string, update: (t: Task) => void) {
     if (running.current) return;
     clearTimeout(timer.current);
     queue.current=[];
+    clearJournal();
     dirty.current=false;
     select(task);
   }
-  return { draft, select, edit, flush, message, error, saved, dirty, discard };
+  return { recovery, forget, draft, select, edit, flush, message, error, saved, dirty, discard };
 }

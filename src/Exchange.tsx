@@ -9,7 +9,7 @@ type Row = {
   payload: { task_id: string; room: string; actor: string; action: string; summary: string;
     status?: string; priority?: string; title?: string; verification: string[]; expected_revision?: number };
 };
-type Feed = { invalid: string[]; connected: boolean; enabled: boolean; rows: Row[] };
+type Feed = { notice?: {key:string;message:string}; invalid: string[]; connected: boolean; enabled: boolean; rows: Row[] };
 const labels: Record<string,string> = {pending:"승인 대기", conflict:"충돌", failed:"실패", applied:"반영 완료", rejected:"거절됨"};
 const actions: Record<string,string> = {create_task:"작업 등록", update_status:"상태", update_priority:"중요도",append_note:"메모",add_verification:"검증"};
 const groups = ["전체","승인 대기","처리 완료","충돌·실패"];
@@ -98,7 +98,9 @@ export function Exchange({url,items,merge,open}:{
   }
   const rows=data?.rows??[];
   const counts=groups.map((_,i)=>rows.filter(r=>!i||group(r)===i).length);
-  const count=counts[1]+counts[3]+(data?.invalid.length||0);
+  const [dismissed, dismiss] = useState(() => localStorage["seen-invalid:" + path] || "");
+  const alert = data?.notice && data.notice.key !== dismissed ? data.notice : null;
+  const count=counts[1]+counts[3]+(data?.invalid.length||0)+Number(!!alert);
   const visible=rows.filter(r=>!filter||group(r)===filter||pinned.current.get(r.id)===filter);
   const pending=visible.filter(r=>group(r)===1);
   const selected=pending.filter(r=>picked.includes(r.id)).map(r=>r.id);
@@ -133,6 +135,7 @@ export function Exchange({url,items,merge,open}:{
         </div>
         {error&&<div className="exAlert" role="alert">{error}</div>}
         <div className="exList" ref={list}>
+          {alert && <div className="exAlert">{alert.message} <button onClick={()=>dismiss(localStorage["seen-invalid:" + path] = alert.key)}>확인</button></div>}
           {data?.invalid.map((v,i)=><div className="exAlert" key={i}>연동 오류 · {v}</div>)}
           {!visible.length&&<div className="exEmpty">표시할 요청이 없습니다.</div>}
           {visible.map(row=>{

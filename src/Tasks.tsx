@@ -105,7 +105,7 @@ function HistoryList({ url, groups }: { url: string; groups: Category[] }) {
 
 const tabs = ["작업 목록", "작업 보관함", "휴지통"];
 const scope = (t: Task) => (t.deleted_at ? 2 : t.archived_at ? 1 : 0);
-export type Navigator = { leave: () => Promise<boolean> };
+export type Navigator = { checkpoint: () => boolean | Promise<boolean>; leave: () => Promise<boolean> };
 
 export function Tasks({
   renameProject,
@@ -195,7 +195,10 @@ export function Tasks({
       lock(false);
     }
   }
-  useImperativeHandle(ref, () => ({ leave: () => transition(() => {}) }));
+  useImperativeHandle(ref, () => ({
+    leave: () => transition(() => {}),
+    checkpoint: () => !changing.current && (!editor.dirty.current || editor.flush()),
+  }));
   function select(task: Task | null) {
     toggle(false);
     editor.select(task);
@@ -354,6 +357,15 @@ export function Tasks({
             {!ready && <button onClick={load}>재시도</button>}
           </p>
         )}
+        {editor.recovery.map(item => {
+          const task = items.find(t => t.id === item.id);
+          return task && <details key={item.key}>
+            <summary>{task.code} · 저장 확인이 끝나지 않은 입력</summary>
+            <p>현재 작업과 비교하고 필요한 내용을 복사하세요. 이미 저장됐을 수 있습니다.</p>
+            <textarea readOnly aria-label="복구용 입력" value={item.text} />
+            <button onClick={() => editor.forget(item.key)}>확인 후 임시본 삭제</button>
+          </details>;
+        })}
         <Roadmap
           importFile={importFile}
           trashed={trashed}

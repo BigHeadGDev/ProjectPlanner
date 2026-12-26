@@ -195,14 +195,22 @@ function App() {
   const tasks = useRef<Navigator>(null);
   useEffect(() => {
     const desktop = window as Window & {
-      plannerFlush?: () => Promise<boolean>;
+      plannerFlush?: () => boolean | Promise<boolean>;
+      plannerCheckpoint?: () => void;
     };
-    desktop.plannerFlush = async () => {
-      if (busy || document.querySelector("[data-applying=true]")) return false;
-      return tasks.current ? tasks.current.leave() : true;
+    desktop.plannerCheckpoint = () => { void tasks.current?.checkpoint(); };
+    desktop.plannerFlush = () => {
+      const blocked = busy || Array.from(document.querySelectorAll("[data-applying=true]"))
+        .some(node => !node.closest("dialog:not([open])"));
+      if (blocked) {
+        desktop.plannerCheckpoint?.();
+        return false;
+      }
+      return tasks.current?.checkpoint() ?? true;
     };
     return () => {
       delete desktop.plannerFlush;
+      delete desktop.plannerCheckpoint;
     };
   }, [busy]);
   async function go(next: typeof view) {

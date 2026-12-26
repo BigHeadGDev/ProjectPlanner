@@ -83,7 +83,7 @@ export function Updates() {
   return <>
     <button title="프로그램 버전" aria-label="프로그램 정보 및 업데이트"
       className="upTrigger" onClick={() => { show(false); dialog.current?.showModal(); }}>
-      <ArrowUpCircle/>{display(state?.current || "1.4.2")}
+      <ArrowUpCircle/>{display(state?.current || "1.5.2")}
     </button>
     {createPortal(<>
       {notice && <div className="upBox upNotice" role="region" aria-label="새 정식 버전">
@@ -96,7 +96,7 @@ export function Updates() {
         <div className="bar"><h3>프로그램 정보 및 업데이트</h3>
           <button aria-label="업데이트 닫기" onClick={dismiss}><X/></button></div>
         <dl>
-          <dt>현재 버전</dt><dd>Project Planner {display(state?.current || "1.4.2")}</dd>
+          <dt>현재 버전</dt><dd>Project Planner {display(state?.current || "1.5.2")}</dd>
           <dt>마지막 확인 정식 버전</dt><dd>{display(state?.latest || "")}</dd>
           <dt>마지막 확인 성공</dt><dd>{state?.checked ? new Date(state.checked).toLocaleString("ko-KR") : "확인 기록 없음"}</dd>
           <dt>건너뛴 버전</dt><dd>{display(state?.skipped || "")}

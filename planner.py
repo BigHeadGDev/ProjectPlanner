@@ -1,4 +1,6 @@
 import hashlib
+import logging
+from logging.handlers import RotatingFileHandler
 import http.client
 import json
 import os
@@ -28,7 +30,7 @@ from imports import import_router, migrate_imports
 from sync_files import Sync, migrate_sync
 from tasks import migrate_tasks, task_router
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 HOST = "127.0.0.1"
 PORT = int(os.getenv("PLANNER_PORT", "47821"))
 URL = f"http://{HOST}:{PORT}"
@@ -41,13 +43,22 @@ DIST = Path(__file__).parent / "dist"
 
 @asynccontextmanager
 async def lifespan(app):
+    log = logging.getLogger("planner")
+    handler = RotatingFileHandler(ROOT / "diagnostics.log", maxBytes=512*1024,
+                                  backupCount=2, encoding="utf8", delay=True)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    log.addHandler(handler)
     sync.start()
     backups.start()
     try:
         yield
     finally:
+        sync.stop.set()
+        backups.stop.set()
         sync.finish()
         backups.finish()
+        log.removeHandler(handler)
+        handler.close()
 
 
 app = FastAPI(openapi_url=None, lifespan=lifespan)

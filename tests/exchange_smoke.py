@@ -81,9 +81,25 @@ def run(root):
     submit("trash")
     p.sync.cycle()
     assert not get()["deleted_at"] and list((box / "conflicts").glob("*.txt"))
+    # A syntactically complete request with the ID only in the filename.
+    bad = box / "inbox" / (submit("append_note", summary="missing id") + ".json")
+    invalid = json.loads(bad.read_text())
+    del invalid["request_id"]
+    original = json.dumps(invalid).encode()
+    bad.write_bytes(original)
+    old = box / "conflicts" / "old.txt"
+    old.write_text("validation error for Request", encoding="utf8")
     rid = submit("update_status", status="진행 중")
     p.sync.cycle()
     assert result(rid) == "applied" and get()["revision"] == 2
+    notice = ex.status(project)["notice"]
+    assert notice["message"].startswith("요청 ID")
+    assert not ex.status(project)["invalid"]
+    assert (box / "conflicts" / (notice["key"] + ".json")).read_bytes() == original
+    assert not bad.exists()
+    p.sync.cycle()
+    assert notice == ex.status(project)["notice"]
+    assert get()["revision"] == 2
     (box / "processed" / (rid + ".json")).rename(box / "inbox" / (rid + ".json"))
     conflict = submit("append_note", room="Session B", summary="note")
     p.sync.cycle()

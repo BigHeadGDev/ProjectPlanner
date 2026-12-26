@@ -1,6 +1,8 @@
 """Project-local request queue. Only the Planner UI can approve stored proposals."""
 
 import json
+import logging
+import time
 import sqlite3
 from typing import Literal
 from uuid import UUID, uuid4
@@ -10,6 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from sync_files import atomic, current, digest, safe
 from tasks import Fields, NewTask, Update, check_project, find
+
+
+log = logging.getLogger("planner.exchange")
 
 
 def migrate(db):
@@ -58,6 +63,8 @@ class Exchange:
         self.database, self.sync, self.now = database, sync, now
         self.create, self.apply = create, apply
         self.errors = {}
+        self.notices = {}
+        self.delivery_errors = set()
         self.router = APIRouter(prefix="/api/projects/{project}/exchange")
         self.router.get("")(self.status)
         self.router.post("")(self.command)
@@ -76,25 +83,10 @@ class Exchange:
                 (pid, pid),
             ).fetchall()
             invalid = [self.errors[pid]] if pid in self.errors else []
-            if link and link[0]:
-                target = db.execute(
-                    "SELECT * FROM links WHERE project=? AND kind='ai'", (pid,)
-                ).fetchone()
-                try:
-                    parent = safe(
-                        safe(self.sync.folder(target) / "exchange") / "conflicts"
-                    )
-                    for note in sorted(
-                        parent.glob("*.txt"),
-                        key=lambda p: p.stat().st_mtime,
-                        reverse=True,
-                    )[:5]:
-                        with safe(note).open(
-                            encoding="utf8", errors="replace"
-                        ) as stream:
-                            invalid.append(stream.read(240))
-                except (OSError, ValueError) as e:
-                    invalid.append(str(e))
+            # The conflicts directory is an archive, not a queue of active alerts.
+            notice = self.notices.get(pid) if link and link[0] else None
+            if link and link[0] and any(k == pid for k, _ in self.delivery_errors.copy()):
+                invalid.append("일부 처리 결과를 기록하지 못했습니다. results 폴더를 확인하세요.")
 
             def describe(row):
                 result = dict(row)
@@ -116,6 +108,7 @@ class Exchange:
 
             return {
                 "invalid": invalid,
+                "notice": notice,
                 "enabled": bool(link and link[0]),
                 "connected": bool(link),
                 "rows": [describe(r) for r in rows],
@@ -261,10 +254,14 @@ class Exchange:
                 LEFT JOIN project_state s ON s.project_id=p.id WHERE l.exchange AND l.kind='ai'
                 AND p.archived_at IS NULL AND s.deleted_at IS NULL""").fetchall()
         for link in links:
+            if self.sync.stop.is_set():
+                return
             try:
                 self.scan(link)
             except (OSError, ValueError, sqlite3.Error, HTTPException) as e:
-                self.errors[link["project"]] = str(e)[:240]
+                if link["project"] not in self.errors:
+                    log.exception("Request scan failed: %s", link["project"])
+                self.errors[link["project"]] = "요청 폴더와 연결 상태를 확인하세요."
             else:
                 self.errors.pop(link["project"], None)
 
@@ -285,12 +282,17 @@ class Exchange:
         folder = safe(base / "exchange")
         for name in ("inbox", "results", "processed", "conflicts"):
             safe(folder / name).mkdir(parents=True, exist_ok=True)
-        for path in sorted((folder / "inbox").glob("*.json"))[:50]:
+        handled = 0
+        for path in sorted((folder / "inbox").glob("*.json")):
+            if self.sync.stop.is_set() or handled >= 50:
+                break
+            stamp = None
             try:
                 if path.is_symlink() or path.is_junction() or not path.is_file():
                     continue
                 safe(path)
-                if path.stat().st_size > 65536:
+                stamp = path.stat()
+                if stamp.st_size > 65536:
                     raise ValueError("64 KiB 한도")
                 raw = path.read_bytes()
                 q = Request.model_validate_json(raw.decode("utf-8-sig"))
@@ -321,29 +323,62 @@ class Exchange:
                     if dest.exists():
                         dest = dest.with_name(rid + "-" + uuid4().hex + ".json")
                     path.rename(dest)
+                handled += 1
             except OSError:
+                # A producer may still hold the file. Retry without blocking later IDs.
                 continue
-            except (ValueError, ValidationError) as e:
-                if path.is_symlink() or path.is_junction():
+            except ValueError as exc:
+                if stamp is None:
                     continue
-                dest = folder / "conflicts" / (uuid4().hex + ".json")
-                path.rename(dest)
-                atomic(
-                    dest.with_suffix(".txt"),
-                    (path.name + " " + str(e)[:300]).encode(),
-                    None,
-                )
+                # Allow interrupted direct writers one more scan before isolation.
+                if (isinstance(exc, ValidationError) and exc.errors()[0]["type"] == "json_invalid"
+                        and 0 <= time.time() - stamp.st_mtime < 2):
+                    continue
+                try:
+                    now = safe(path).stat()
+                    if (stamp.st_ino, stamp.st_size, stamp.st_mtime_ns) != (
+                        now.st_ino, now.st_size, now.st_mtime_ns
+                    ):
+                        continue
+                    token = uuid4().hex
+                    dest = folder / "conflicts" / (token + ".json")
+                    path.rename(dest)
+                    reason = "요청 형식 또는 식별자가 올바르지 않습니다."
+                    if isinstance(exc, ValidationError):
+                        details = exc.errors(include_input=False, include_url=False, include_context=False)
+                        if any(e["loc"] == ("request_id",) and e["type"] == "missing" for e in details):
+                            reason = "요청 ID가 없습니다."
+                    else:
+                        details = str(exc)
+                    log.warning("Quarantined %r as %s: %s", path.name, token, details)
+                    self.notices[pid] = {
+                        "key": token,
+                        "message": reason + " 원본을 conflicts에 보관했습니다.",
+                    }
+                    atomic(dest.with_suffix(".txt"), (path.name + " " + reason).encode(), None)
+                except (OSError, ValueError):
+                    log.exception("Cannot isolate or annotate request %r", path.name)
+        if self.sync.stop.is_set():
+            return
         with self.database() as db:
             for row in db.execute(
                 "SELECT * FROM inbox WHERE project=? AND delivery=1", (pid,)
             ).fetchall():
-                path = safe(folder / "results" / (row["id"] + ".json"))
-                out = {k: row[k] for k in ("project", "id", "state", "reason", "stamp")}
-                out["task_id"] = json.loads(row["payload"])["task_id"]
-                atomic(
-                    path, json.dumps(out, ensure_ascii=False).encode(), current(path)
-                )
-                db.execute(
-                    "UPDATE inbox SET delivery=0 WHERE project=? AND id=?",
-                    (pid, row["id"]),
-                )
+                try:
+                    path = safe(folder / "results" / (row["id"] + ".json"))
+                    out = {k: row[k] for k in ("project", "id", "state", "reason", "stamp")}
+                    out["task_id"] = json.loads(row["payload"])["task_id"]
+                    atomic(
+                        path, json.dumps(out, ensure_ascii=False).encode(), current(path)
+                    )
+                    db.execute(
+                        "UPDATE inbox SET delivery=0 WHERE project=? AND id=?",
+                        (pid, row["id"]),
+                    )
+                    self.delivery_errors.discard((pid, row["id"]))
+                except (OSError, ValueError):
+                    item = (pid, row["id"])
+                    if item not in self.delivery_errors:
+                        log.exception("Cannot deliver request %s", row["id"])
+                        self.delivery_errors.add(item)
+                    continue

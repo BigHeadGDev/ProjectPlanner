@@ -1,4 +1,4 @@
-# Third-party notices · Project Planner 1.4.2 (Windows x64)
+# Third-party notices · Project Planner 1.5.2 (Windows x64)
 
 [MIT](LICENSE) applies to original Project Planner code. The PP artwork is adapted from
 Gemini-generated material. Only rights held by the project author can be granted.

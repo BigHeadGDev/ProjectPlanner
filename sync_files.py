@@ -378,6 +378,8 @@ class Sync:
 
     def cycle(self, first=False):
         with self.exclusive():
+            if self.stop.is_set():
+                return
             if hasattr(self, "exchange"):
                 self.exchange.cycle()
             with closing(sqlite3.connect(self.root / "planner.sqlite3")) as db:
@@ -389,20 +391,19 @@ class Sync:
                     (first, first),
                 ).fetchall()
             for link in links:
+                if self.stop.is_set():
+                    return
                 self.run(link)
 
     def worker(self):
         first = True
-        while True:
-            finishing = self.stop.wait(1)
+        while not self.stop.wait(1):
             try:
                 self.cycle(first)
             except (sqlite3.Error, OSError):
                 pass
             else:
                 first = False
-            if finishing:
-                return
 
     def start(self):
         self.stop.clear()

@@ -103,6 +103,20 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
   const [archived, archive] = useState(false);
   const [busy, lock] = useState(false);
   const [dirty, mark] = useState(false);
+  const prefix = "pp-context:" + project + ":";
+  const journal = useRef("");
+  const [copies, setCopies] = useState(() => Object.keys(localStorage).filter(k => k.startsWith(prefix)));
+  useEffect(() => {
+    try {
+      if (dirty) {
+        journal.current ||= prefix + crypto.randomUUID();
+        localStorage.setItem(journal.current, JSON.stringify(page === "info" ? data?.profile : draft, null, 2));
+      } else if (journal.current) {
+        localStorage.removeItem(journal.current);
+        journal.current = "";
+      }
+    } catch { fail("임시 보관에 실패했습니다. 저장 상태를 확인하세요."); }
+  }, [dirty, draft, page, data]);
   const [error, fail] = useState("");
   const [message, notify] = useState("");
   const rows = data?.rows || [];
@@ -213,7 +227,7 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
     await load();
   }
   useEffect(()=>{
-    function guard(e:BeforeUnloadEvent){if(dirty||busy||dialog.current?.querySelector("[data-applying=true]")){e.preventDefault();e.returnValue=true}}
+    function guard(e:BeforeUnloadEvent){if ("pywebview" in window) return; if(dirty||busy||dialog.current?.querySelector("[data-applying=true]")){e.preventDefault();e.returnValue=true}}
     window.addEventListener("beforeunload",guard)
     return ()=>window.removeEventListener("beforeunload",guard)
   },[dirty,busy])
@@ -259,6 +273,14 @@ export function useContextPanel({ project, tasks, groups, flush }: Props) {
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
         <div className="ctxBody" key={page} tabIndex={0}>
+        {copies.map(k => <details key={k}>
+          <summary>저장 확인이 끝나지 않은 기록 · 필요한 내용을 복사하세요</summary>
+          <textarea readOnly value={localStorage[k] || ""} />
+          <button onClick={() => {
+            localStorage.removeItem(k);
+            setCopies(old => old.filter(item => item !== k));
+          }}>확인 후 임시본 삭제</button>
+        </details>)}
         {data &&
           (page==="records"?<Exchange {...{project,rows,run,notify}} reload={loadOnly}/>:page === "info" ? (
             <>

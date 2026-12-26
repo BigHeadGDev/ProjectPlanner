@@ -210,6 +210,8 @@ class Backups:
             if fingerprint == self.settings.get("fingerprint"):
                 self.checked = (today, stamp)
                 return
+            if self.stop.is_set():
+                return
             path, meta = self.create("auto")
             owned = self.settings["owned"] + [[str(path), current(path)]]
             self.save(
@@ -228,7 +230,7 @@ class Backups:
             self.error = ""
 
     def worker(self):
-        while True:
+        while not self.stop.is_set():
             try:
                 self.auto()
             except Exception as exc:
@@ -244,10 +246,6 @@ class Backups:
     def finish(self):
         self.stop.set()
         self.thread.join()
-        try:
-            self.auto()
-        except Exception as exc:
-            self.error = str(exc)
 
     def status(self):
         with self.lock:
